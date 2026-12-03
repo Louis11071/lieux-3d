@@ -2406,16 +2406,19 @@ function depthConsistency(di, dj, K, Ti, Tj, step = 4, maxErr = 0.5) {
   if (inside < 50 || errs.length < 50) return [Infinity, errs.length];
   return [median(errs), errs.length];
 }
+LS.fps = rec => { const d = rec.t.slice(1).map((t, i) => t - rec.t[i]).filter(x => x > 0); return d.length ? 1 / median(d) : 60; };
 LS.detectConvention = async function (rec, nPairs = 24) {
   const n = rec.t.length, idx = [];
   for (let k = 1; k <= nPairs; k++) idx.push(Math.trunc(k * (n - 1) / (nPairs + 1)));
+  // key images only (fewer than 20 per second): compare neighbouring images, they already moved enough
+  const st = LS.fps(rec) < 20 ? 1 : 5;
   const cache = new Map(), dep = async i => { if (!cache.has(i)) cache.set(i, await LS.depth(rec, i, 2)); return cache.get(i); };
   const res = {};
   for (const conv of ['arkit', 'opencv']) {
     const errs = [];
     for (const i of idx) {
       const Ti = LS.T(rec, i, conv);
-      for (let j = i + 5; j < Math.min(n, i + 60); j += 5) {
+      for (let j = i + st; j < Math.min(n, i + 12 * st); j += st) {
         const Tj = LS.T(rec, j, conv);
         if (dist3(Ti.t, Tj.t) > 0.12 || rotDeg(Ti.R, Tj.R) > 8) {
           const [e, m] = depthConsistency(await dep(i), await dep(j), rec.K_depth[i], Ti, Tj);
@@ -2754,8 +2757,7 @@ LS.run = async function (file, name, progress = () => {}) {
   if (errs[conv] > 0.05) warn.push('La profondeur LiDAR ne concorde qu’à ' + (errs[conv] * 100).toFixed(1) + ' cm entre les images : le trajet de la caméra est peut-être mauvais.');
   const T = rec.pos.map((_, i) => LS.T(rec, i));
   // the Lieux iPhone app saves only key images (same rule, applied live): fewer than 20 per second means "use them all"
-  const dts = rec.t.slice(1).map((t, i) => t - rec.t[i]).filter(d => d > 0), fps = dts.length ? 1 / median(dts) : 60;
-  const kf = fps < 20 ? rec.t.map((_, i) => i) : LS.keyframesByPose(T);
+  const kf = LS.fps(rec) < 20 ? rec.t.map((_, i) => i) : LS.keyframesByPose(T);
   const cl = new LS.Cloud();
   for (let k = 0; k < kf.length; k++) {
     if (k % 5 === 0) progress(0.1 + 0.75 * k / kf.length, 'Assemblage 3D : image ' + (k + 1) + ' sur ' + kf.length + '…');
