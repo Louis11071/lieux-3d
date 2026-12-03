@@ -110,7 +110,7 @@ body.touring #imp,body.touring #proj,body.touring #empty{display:none!important}
 <div class="box" id="toast" hidden role="status"></div>
 <div class="box" id="pad"><button data-k="KeyW" aria-label="Avancer">▲</button><button data-k="KeyA" aria-label="Gauche">◀</button><button data-k="KeyS" aria-label="Reculer">▼</button><button data-k="KeyD" aria-label="Droite">▶</button></div>
 <div class="box" id="imp" hidden role="dialog" aria-label="Importer une pièce"><div class="sh"><h2>Importer une pièce</h2><button id="impX" aria-label="Fermer">✕</button></div>
-<div class="tb"><small><b>📷 Scanner avec la caméra</b> (tout téléphone) : debout dans la pièce, visez chaque coin au ras du sol ; le plan se dessine (±10 cm environ). La pièce s’ajoute à « <span id="impP"></span> ».</small><button id="impCam" class="wide pri big">📷 Scanner une pièce</button><small><b>Plus précis, iPhone Pro (LiDAR)</b> : filmez avec l’app gratuite <b>Stray Scanner</b>, puis dans l’app <b>Fichiers</b>, appui long sur l’enregistrement → « Compresser », et importez le <b>.zip</b>. Tout est calculé dans votre appareil, rien n’est envoyé.</small>
+<div class="tb"><small><b>📷 Scanner avec la caméra</b> (tout téléphone) : debout dans la pièce, suivez avec le viseur le bas des murs en tournant sur vous-même ; le contour se dessine comme un radar (±10 cm environ). La pièce s’ajoute à « <span id="impP"></span> ».</small><button id="impCam" class="wide pri big">📷 Scanner une pièce</button><small><b>Plus précis, iPhone Pro (LiDAR)</b> : filmez avec l’app gratuite <b>Stray Scanner</b>, puis dans l’app <b>Fichiers</b>, appui long sur l’enregistrement → « Compresser », et importez le <b>.zip</b>. Tout est calculé dans votre appareil, rien n’est envoyé.</small>
 <button id="impPick" class="wide pri big">Importer une vidéo</button><input type="file" id="impIn" accept="video/*,.mp4,.mov,.m4v,.webm" hidden>
 <div id="scan" hidden><div class="sv"><video id="scanV" muted playsinline preload="auto"></video><i></i></div><div id="scanBar"></div><small id="scanT"></small></div><small id="impF"></small>
 <div id="impHintW"><label for="impHint" class="lbl">Une mesure connue (facultatif, avant d’importer)</label><input id="impHint" maxlength="200" autocomplete="off" placeholder="ex. le mur de la fenêtre fait 4,20 m">
@@ -2971,6 +2971,181 @@ CR.alignOnDoor = function (pts, mine, theirs, other) {
 };
 CR.inPoly = function (P, p) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
 
+/* ---------- "radar" sweep: you turn on the spot and follow the bottom of the walls with the crosshair ----------
+   samples: floor points [x, y] (origin = where you stand), hundreds of them. Returns the room outline:
+   1. a radar profile: for each 2-degree slice around you, the median distance (one noisy reading does not count);
+   2. the room's main direction, then candidate walls: positions where many slices line up, along that direction
+      or at right angles to it (most rooms), plus walls at other angles where nothing else fits;
+   3. each slice is given to the wall that explains it best, changing wall as rarely as possible (one noisy
+      reading cannot create a corner); each wall is refitted on all its readings, the near ones counting more;
+   4. neighbouring walls meet at the corners; two parallel walls with a step between them (alcove, hidden wall)
+      are joined by a wall along the slice where they meet. */
+CR.sweepOutline = function (samples, o = {}) {
+  const h = o.h || 1.4, binDeg = o.bin || 2, nb = Math.round(360 / binDeg), gapDeg = o.gap || 10, aimDeg = o.aimDeg || 1;
+  const D2R = Math.PI / 180;
+  // 1. radar profile: median distance per slice
+  const bins = Array.from({ length: nb }, () => []);
+  for (const p of samples) {
+    const r = Math.hypot(p[0], p[1]); if (!(r > 0.3 && r < (o.maxR || 9))) continue;
+    bins[Math.min(nb - 1, Math.floor(((Math.atan2(p[1], p[0]) / D2R + 360) % 360) / binDeg))].push(p);
+  }
+  const med = a => { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const sig = r => 0.015 + (r * r + h * h) / h * aimDeg * D2R * 0.7; // expected error of one slice (m)
+  const prof = [];
+  for (let k = 0; k < nb; k++) if (bins[k].length) {
+    const th = (k + 0.5) * binDeg * D2R, r = med(bins[k].map(p => Math.hypot(p[0], p[1])));
+    prof.push({ k, th, r, p: [r * Math.cos(th), r * Math.sin(th)], s: sig(r) / Math.sqrt(Math.min(4, bins[k].length)) * (o.sigK || 2.2) });
+  }
+  const covered = prof.length * binDeg;
+  if (prof.length < 60 / binDeg) return null;
+  const n = prof.length, gapBefore = prof.map((q, i) => i > 0 && (q.k - prof[i - 1].k) * binDeg > gapDeg);
+  const fullTurn = (prof[0].k + nb - prof[n - 1].k) * binDeg <= gapDeg;
+
+  // 2. main direction of the room (walls at right angles), from chords between nearby slices
+  // (the most common direction, not the average: a slanted wall must not tilt the others)
+  const chords = [];
+  for (let i = 0; i + 3 < n; i++) {
+    if (prof[i + 3].k - prof[i].k !== 3) continue;
+    const a = prof[i].p, b = prof[i + 3].p, L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    chords.push([((4 * Math.atan2(b[1] - a[1], b[0] - a[0])) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI), L / (prof[i].s + prof[i + 3].s)]);
+  }
+  const vote = new Float64Array(180);
+  for (const [t, w] of chords) { const c = t / (2 * Math.PI) * 180; for (let d = -40; d <= 40; d++) vote[((Math.round(c) + d) % 180 + 180) % 180] += w * Math.exp(-d * d / 450); }
+  const peak = (vote.indexOf(Math.max(...vote)) + 0.5) / 180 * 2 * Math.PI;
+  let sx = 0, sy = 0;
+  for (const [t, w] of chords) { let d = t - peak; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 50 * D2R) { sx += w * Math.cos(t); sy += w * Math.sin(t); } }
+  const phi = o.phi != null ? o.phi : Math.atan2(sy, sx) / 4, ax = [[Math.cos(phi), Math.sin(phi)], [-Math.sin(phi), Math.cos(phi)]];
+  // a line: direction u, point c. Axis lines keep their direction exactly.
+  const dist = (L, p) => Math.abs((p[0] - L.c[0]) * L.u[1] - (p[1] - L.c[1]) * L.u[0]);
+
+  // 3. candidate walls: peaks of the offsets along each axis, supported by >= 4 consecutive slices
+  const cands = [];
+  for (let A = 0; A < 2; A++) {
+    const u = ax[A], nrm = [-u[1], u[0]], off = prof.map(q => q.p[0] * nrm[0] + q.p[1] * nrm[1]);
+    const lo = Math.min(...off) - 0.2, step = 0.02, H = new Float64Array(Math.ceil((Math.max(...off) + 0.2 - lo) / step) + 1);
+    prof.forEach((q, i) => { const w = 1 / q.s, sg = Math.max(0.03, q.s); for (let j = Math.max(0, Math.floor((off[i] - 3 * sg - lo) / step)); j <= Math.min(H.length - 1, Math.ceil((off[i] + 3 * sg - lo) / step)); j++) { const z = (lo + j * step - off[i]) / sg; H[j] += w * Math.exp(-z * z / 2); } });
+    for (let j = 1; j + 1 < H.length; j++) if (H[j] >= H[j - 1] && H[j] > H[j + 1]) {
+      const c0 = lo + j * step, L = { u, c: [nrm[0] * c0, nrm[1] * c0], axis: A };
+      let run = 0, best = 0;
+      for (let i = 0; i < n; i++) { run = (dist(L, prof[i].p) < 2.5 * prof[i].s + 0.02 && !gapBefore[i]) ? run + 1 : (dist(L, prof[i].p) < 2.5 * prof[i].s + 0.02 ? 1 : 0); best = Math.max(best, run); }
+      if (best >= 4) cands.push(L);
+    }
+  }
+  // walls at any angle: straight fits on short windows of consecutive slices (snapped to the main directions when close)
+  const tls = P => {
+    let sw = 0, mx = 0, my = 0; P.forEach(q => { const w = 1 / (q.s * q.s); sw += w; mx += w * q.p[0]; my += w * q.p[1]; }); mx /= sw; my /= sw;
+    let a = 0, b = 0, c = 0; P.forEach(q => { const w = 1 / (q.s * q.s), x = q.p[0] - mx, y = q.p[1] - my; a += w * x * x; b += w * y * y; c += w * x * y; });
+    const t = 0.5 * Math.atan2(2 * c, a - b); return { u: [Math.cos(t), Math.sin(t)], c: [mx, my], axis: -1 };
+  };
+  const win = o.win || 8;
+  for (let i = 0; i + win <= n; i += Math.max(2, win >> 1)) {
+    if (gapBefore.slice(i + 1, i + win).some(Boolean)) continue;
+    const P = prof.slice(i, i + win), L = tls(P);
+    if (P.reduce((t, q) => t + (dist(L, q.p) / q.s) ** 2, 0) / P.length > 2.5) continue; // not straight: a corner is inside
+    for (let A = 0; A < 2; A++) { const d = Math.abs(L.u[0] * ax[A][0] + L.u[1] * ax[A][1]); if (d > Math.cos((o.snapDeg || 15) * D2R)) { const nrm = [-ax[A][1], ax[A][0]], c0 = L.c[0] * nrm[0] + L.c[1] * nrm[1]; L.u = ax[A]; L.c = [nrm[0] * c0, nrm[1] * c0]; L.axis = A; } }
+    cands.push(L);
+  }
+  // keep one candidate per wall: the best supported among nearly identical ones
+  const support = L => { let s = 0; for (const q of prof) if (dist(L, q.p) < 2 * q.s + 0.02) s++; return s; };
+  const angD = (a, b) => Math.acos(Math.min(1, Math.abs(a.u[0] * b.u[0] + a.u[1] * b.u[1]))) / D2R;
+  const offD = (a, b) => Math.abs((b.c[0] - a.c[0]) * a.u[1] - (b.c[1] - a.c[1]) * a.u[0]);
+  cands.forEach(L => L.sup = support(L) + (L.axis >= 0 ? 0.5 : 0));
+  cands.sort((a, b) => b.sup - a.sup);
+  const keep = [];
+  for (const L of cands) if (L.sup >= (o.minSup || 5) && !keep.some(K => angD(K, L) < (o.snapDeg || 15) && offD(K, L) < (o.minStep || 0.3) + (o.stepK == null ? 0.03 : o.stepK) * Math.abs(K.c[0] * K.u[1] - K.c[1] * K.u[0]) ** 2)) keep.push(L);
+  cands.length = 0; cands.push(...keep);
+  if (cands.length < 3) return null;
+
+  // 4. which wall each slice belongs to: best path, a change of wall costs a little (free across a pause);
+  //    walls not at right angles cost a little more (most rooms are square)
+  const m = cands.length, lam = o.switchCost || 20, cost = (i, s) => { const z = dist(cands[s], prof[i].p) / prof[i].s; return Math.min(z * z, 16) + (cands[s].axis < 0 ? (o.freeCost == null ? 1.2 : o.freeCost) : 0); };
+  let D = cands.map((_, s) => cost(0, s)); const back = [];
+  for (let i = 1; i < n; i++) {
+    const best = Math.min(...D), bi = D.indexOf(best), lamI = gapBefore[i] ? 0 : lam, nd = new Array(m), bk = new Array(m);
+    for (let s = 0; s < m; s++) { const stay = D[s], sw = best + lamI; if (stay <= sw) { nd[s] = stay; bk[s] = s; } else { nd[s] = sw; bk[s] = bi; } nd[s] += cost(i, s); }
+    D = nd; back.push(bk);
+  }
+  const lab = new Array(n); lab[n - 1] = D.indexOf(Math.min(...D));
+  for (let i = n - 1; i > 0; i--) lab[i - 1] = back[i - 1][lab[i]];
+  // runs of the same wall
+  let runs = [];
+  for (let i = 0; i < n; i++) { if (i && lab[i] === lab[i - 1] && !gapBefore[i]) runs[runs.length - 1].i1 = i; else runs.push({ s: lab[i], i0: i, i1: i }); }
+  // a run of the same wall right after a pause is the same wall seen again
+  for (let i = runs.length - 1; i > 0; i--) if (runs[i].s === runs[i - 1].s) { runs[i - 1].i1 = runs[i].i1; runs.splice(i, 1); }
+  if (runs.length > 2 && runs[0].s === runs[runs.length - 1].s) { runs[0].i0 = runs[runs.length - 1].i0; runs[0].wrap = true; runs.pop(); }
+  runs = runs.filter(r => (r.i1 - r.i0 + 1 >= 2) || r.wrap);
+  if (runs.length < 3) return null;
+
+  // 5. refit each wall on all its raw readings (axis walls: only the position moves)
+  const used = [...new Set(runs.map(r => r.s))], lines = new Map();
+  for (const s of used) {
+    const L = cands[s], pts = [];
+    runs.filter(r => r.s === s).forEach(r => { for (let i = r.i0; ; i = (i + 1) % n) { const q = prof[i]; for (const p of bins[q.k]) if (dist(L, p) < 3 * q.s * 1.5 + 0.03) pts.push([p, q.s]); if (i === r.i1) break; } });
+    if (pts.length < 3) { lines.set(s, L); continue; }
+    if (L.axis >= 0) {
+      const nrm = [-L.u[1], L.u[0]], vals = pts.map(([p, sg]) => [p[0] * nrm[0] + p[1] * nrm[1], 1 / (sg * sg)]).sort((a, b) => a[0] - b[0]);
+      const tot = vals.reduce((t, v) => t + v[1], 0); let acc = 0, c0 = vals[0][0]; for (const v of vals) { acc += v[1]; if (acc >= tot / 2) { c0 = v[0]; break; } }
+      lines.set(s, { u: L.u, c: [nrm[0] * c0, nrm[1] * c0], axis: L.axis });
+    } else {
+      let sw = 0, mx = 0, my = 0; pts.forEach(([p, sg]) => { const w = 1 / (sg * sg); sw += w; mx += w * p[0]; my += w * p[1]; }); mx /= sw; my /= sw;
+      let a = 0, b = 0, c = 0; pts.forEach(([p, sg]) => { const w = 1 / (sg * sg), x = p[0] - mx, y = p[1] - my; a += w * x * x; b += w * y * y; c += w * x * y; });
+      const t = 0.5 * Math.atan2(2 * c, a - b); lines.set(s, { u: [Math.cos(t), Math.sin(t)], c: [mx, my], axis: -1 });
+    }
+  }
+
+  // 5b. second pass: the main direction that best fits all the square walls at once, then everything again
+  if (o.phi == null && !o.noRefine) {
+    const groups = [];
+    for (const s of used) {
+      const L = lines.get(s); if (L.axis < 0) continue;
+      const pts = []; runs.filter(r => r.s === s).forEach(r => { for (let i = r.i0; ; i = (i + 1) % n) { const q = prof[i]; for (const p of bins[q.k]) if (dist(L, p) < 3 * q.s + 0.03) pts.push([p, 1 / (q.s * q.s)]); if (i === r.i1) break; } });
+      if (pts.length >= 5) groups.push({ A: L.axis, pts });
+    }
+    if (groups.length >= 2) {
+      let best = null;
+      for (let d = -8; d <= 8; d += 0.25) {
+        const f = phi + d * D2R; let cost = 0;
+        for (const g of groups) {
+          const t = f + (g.A ? Math.PI / 2 : 0), nr = [-Math.sin(t), Math.cos(t)]; let sw = 0, sm = 0;
+          for (const [p, w] of g.pts) { sw += w; sm += w * (p[0] * nr[0] + p[1] * nr[1]); }
+          const c0 = sm / sw; for (const [p, w] of g.pts) cost += w * (p[0] * nr[0] + p[1] * nr[1] - c0) ** 2;
+        }
+        if (!best || cost < best.cost) best = { cost, f };
+      }
+      return CR.sweepOutline(samples, Object.assign({}, o, { phi: best.f }));
+    }
+  }
+
+  // 6. corners: consecutive walls meet; parallel walls with a step are joined along the slice between them
+  const rayHit = (L, th) => { const d = [Math.cos(th), Math.sin(th)], den = d[0] * L.u[1] - d[1] * L.u[0]; if (Math.abs(den) < 1e-9) return null; const t = (L.c[0] * L.u[1] - L.c[1] * L.u[0]) / den; return t > 0 ? [d[0] * t, d[1] * t] : null; };
+  const pts = [];
+  for (let j = 0; j < runs.length; j++) {
+    const ra = runs[j], rb = runs[(j + 1) % runs.length], A = lines.get(ra.s), B = lines.get(rb.s), den = A.u[0] * B.u[1] - A.u[1] * B.u[0];
+    const tha = prof[ra.i1].th, thb = prof[rb.i0].th, mid = tha + ((thb - tha + 2 * Math.PI) % (2 * Math.PI)) / 2;
+    if (Math.abs(den) > Math.sin(20 * D2R)) {
+      const t = ((B.c[0] - A.c[0]) * B.u[1] - (B.c[1] - A.c[1]) * B.u[0]) / den, X = [A.c[0] + t * A.u[0], A.c[1] + t * A.u[1]];
+      if (Math.hypot(...X) < (o.maxR || 9) * 1.3) { pts.push(X); continue; }
+    }
+    const p = rayHit(A, mid), q = rayHit(B, mid);
+    if (p) pts.push(p); if (q) pts.push(q);
+  }
+  if (pts.length < 3) return null;
+  let sq = pts;
+  for (let pass = 0; pass < 2; pass++) { // tiny walls left by noise (< 10 cm): merge their corners
+    const out = []; for (let i = 0; i < sq.length; i++) { const a = sq[i], b = sq[(i + 1) % sq.length]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.1 && sq.length - 1 >= 3 && out.length + (sq.length - i - 1) >= 3) continue; out.push(a); }
+    sq = out;
+  }
+  if (CR.area(sq) < 0) sq.reverse();
+  if (o.debug) o.debug.out = { cands: cands.map(L => ({ ang: +(Math.atan2(L.u[1], L.u[0]) / D2R).toFixed(1), off: +(L.c[0] * -L.u[1] + L.c[1] * L.u[0]).toFixed(2), axis: L.axis, sup: L.sup })), runs: runs.map(r => ({ s: r.s, from: +(prof[r.i0].th / D2R).toFixed(0), to: +(prof[r.i1].th / D2R).toFixed(0) })), prof: prof.map(q => [q.k, +q.r.toFixed(2), +q.s.toFixed(3)]) };
+  return { pts: sq, lines: used.length, walls: runs.length, coverageDeg: covered, fullTurn, inside: CR.inPoly(sq, [0, 0]), mainDirDeg: phi / D2R };
+};
+/* which 10-degree slices around you already have readings (for the radar ring) */
+CR.coverage = function (samples, step = 10) {
+  const n = Math.round(360 / step), c = new Array(n).fill(0);
+  for (const p of samples) c[Math.floor(((Math.atan2(p[1], p[0]) * 180 / Math.PI + 360) % 360) / step) % n]++;
+  return c;
+};
+
 /* one scanned room -> lieux-scan/1 (contract world: metres, y "north", z up) */
 CR.toScan = function (rooms, meta) {
   const r3 = x => Math.round(x * 1000) / 1000;
@@ -2993,14 +3168,17 @@ CR.toScan = function (rooms, meta) {
 if (typeof window !== 'undefined') window.Corners = CR;
 if (typeof module !== 'undefined') module.exports = CR;
 })();
-/* Lieux en 3D: the "aim at the corners" scanner screen (camera as a viewfinder + tilt sensors).
+/* Lieux en 3D: the room scanner screen (camera as a viewfinder + tilt sensors): radar sweep along the bottom
+   of the walls (default), or aiming at each corner.
    Needs corners.js (window.Corners) and the app's globals: LIEU, scanImport, addRooms, showPanel, toast.
    Nothing is recorded or sent: the camera image is only shown on screen. */
 (function () {
   'use strict';
   const C = window.Corners, $ = id => document.getElementById(id);
   const HK = 'lieux-scan-phone-h';
-  const S = { step: 'off', buf: [], f: null, h: 1.4, room: null, stream: null, sensor: false, refDoors: [], ref: null, opType: 'door', opFirst: null };
+  const S = { step: 'off', buf: [], f: null, h: 1.4, room: null, stream: null, sensor: false, refDoors: [], ref: null, opType: 'door', opFirst: null, mode: 'sweep', rec: false, prev: null, prevT: 0 };
+  const MK = 'lieux-scan-mode';
+  const firstStep = () => S.mode === 'sweep' ? 'sweep' : 'corners';
   const fmt = (x, d = 2) => x.toFixed(d).replace('.', ',');
 
   /* ---------- screen ---------- */
@@ -3012,7 +3190,8 @@ if (typeof module !== 'undefined') module.exports = CR;
 <div id="csBot"><div id="csOps" hidden><button data-t="door" class="on">Porte</button><button data-t="window">Fenêtre</button><button data-t="opening">Passage</button></div>
 <div class="row"><button id="csUndo">Annuler</button><button id="csShot" aria-label="Valider la visée"></button><button id="csNext">Suivant</button></div></div>
 <div id="csSet" class="cspanel"><h2>Scanner une pièce</h2>
-<p>Placez-vous vers le milieu de la pièce. Vous allez viser avec la caméra chaque <b>coin au ras du sol</b>, en tournant sur vous-même, sans vous déplacer. Le téléphone calcule le plan avec ses capteurs d’inclinaison.</p>
+<div class="seg" role="radiogroup" aria-label="Méthode"><button id="csMSweep" role="radio">📡 Balayage radar</button><button id="csMCorn" role="radio">📍 Viser les coins</button></div>
+<p id="csHow"></p>
 <label>Nom de la pièce<input id="csName" maxlength="32" autocomplete="off"></label>
 <label>Hauteur du téléphone quand vous visez (m)<input id="csH" type="text" autocomplete="off" inputmode="decimal"></label>
 <small>Tenez le téléphone devant vous, à hauteur de poitrine, toujours de la même façon. Mesurez une fois cette hauteur au mètre ruban (du sol à l’objectif) : c’est elle qui donne l’échelle. 3 cm d’erreur = environ 2 % sur les longueurs.</small>
@@ -3044,6 +3223,10 @@ if (typeof module !== 'undefined') module.exports = CR;
 #csShot:active{transform:scale(.94)}
 #csOps{display:flex;gap:8px;margin-bottom:10px}#csOps button{flex:1;min-height:38px;border-radius:10px;border:1px solid #fff6;background:#0009;color:#fff;font:600 14px system-ui,sans-serif}
 #csOps button.on{background:#fff;color:#111}
+.cspanel .seg{display:flex;gap:6px;margin:0 0 10px}.cspanel .seg button{flex:1;min-height:42px}.cspanel .seg button.on{background:#2a4a5e;border-color:#2a4a5e;color:#fff}
+#csShot.rec{background:#fff;box-shadow:0 0 0 6px #ff5a3699,0 0 0 2px #0006}#csShot.rec::after{content:"";display:block;width:26px;height:26px;margin:auto;border-radius:6px;background:#ff5a36}
+#cs.sweep #csMap{width:170px;height:170px;bottom:150px}
+#csShot{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .cspanel{position:absolute;left:0;right:0;bottom:0;max-height:92%;overflow:auto;background:#fffdf9;color:#2a2622;border-radius:16px 16px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 16px)}
 .cspanel[hidden]{display:none}.cspanel h2{margin:0 0 8px;font-size:19px}.cspanel p{margin:0 0 10px}.cspanel small{display:block;color:#6b625a;margin:0 0 10px}
 .cspanel label{display:block;font-weight:600;margin:0 0 10px}.cspanel input,.cspanel select{display:block;width:100%;box-sizing:border-box;min-height:42px;font:16px system-ui,sans-serif;margin-top:4px;padding:6px 10px;border:1px solid #cfc6bb;border-radius:8px;background:#fff;color:#2a2622}
@@ -3058,9 +3241,14 @@ if (typeof module !== 'undefined') module.exports = CR;
     const d = document.createElement('div'); d.innerHTML = html; document.body.appendChild(d.firstElementChild);
     $('csQuit').onclick = () => close(); $('csCancel').onclick = () => close();
     $('csGo').onclick = start; $('csShot').onclick = shot; $('csUndo').onclick = undo; $('csNext').onclick = next;
-    $('csNoDoor').onclick = () => { S.ref = null; go('corners'); };
-    $('csDoorC').onclick = pickDoor; $('csAdd').onclick = add; $('csAgain').onclick = () => { reset(); go(S.refDoors.length ? 'door' : 'corners'); };
+    $('csNoDoor').onclick = () => { S.ref = null; go(firstStep()); };
+    $('csDoorC').onclick = pickDoor; $('csAdd').onclick = add; $('csAgain').onclick = () => { reset(); go(S.refDoors.length ? 'door' : firstStep()); };
     $('csFix').onclick = fix;
+    $('csMSweep').onclick = () => setMode('sweep'); $('csMCorn').onclick = () => setMode('corners');
+    // radar sweep: hold the red button while following the bottom of the walls
+    const sh = $('csShot');
+    sh.addEventListener('pointerdown', e => { if (S.step !== 'sweep') return; e.preventDefault(); try { sh.setPointerCapture(e.pointerId); } catch (x) {} recOn(); });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) sh.addEventListener(ev, () => { if (S.step === 'sweep') recOff(); });
     for (const b of $('csOps').querySelectorAll('button')) b.onclick = () => { S.opType = b.dataset.t; S.opFirst = null; for (const x of $('csOps').querySelectorAll('button')) x.classList.toggle('on', x === b); ui(); };
   }
 
@@ -3071,6 +3259,7 @@ if (typeof module !== 'undefined') module.exports = CR;
     const f = C.forward(e.alpha, e.beta, e.gamma);
     S.buf.push(f); if (S.buf.length > 12) S.buf.shift();
     S.f = C.mean(S.buf.slice(-4));
+    if (S.step === 'sweep' && S.rec) record(C.mean(S.buf.slice(-2)));
     live();
   }
   function steadyAim() { // average of the last readings, and how much they wander (degrees)
@@ -3088,6 +3277,8 @@ if (typeof module !== 'undefined') module.exports = CR;
     let h = 1.4; try { const v = parseFloat(localStorage.getItem(HK)); if (v > 0.8 && v < 2) h = v; } catch (e) {}
     $('csH').value = h.toFixed(2).replace('.', ',');
     $('csErr').hidden = true;
+    let md = 'sweep'; try { md = localStorage.getItem(MK) || 'sweep'; } catch (e) {}
+    setMode(md === 'corners' ? 'corners' : 'sweep');
     $('cs').hidden = false; go('setup');
   }
   function close() {
@@ -3115,14 +3306,23 @@ if (typeof module !== 'undefined') module.exports = CR;
       setTimeout(() => { if (!S.sensor && S.step !== 'off') { $('csMsg').textContent = 'Aucun capteur d’inclinaison détecté : ce scanner fonctionne sur un téléphone ou une tablette.'; } }, 1500);
       S.refDoors = knownDoors();
       reset();
-      go(S.refDoors.length ? 'door' : 'corners');
+      go(S.refDoors.length ? 'door' : firstStep());
     });
   }
-  function reset() { S.room = { name: $('csName').value.trim() || 'Pièce', h: S.h, pts: [], ops: [], ceil: null, door: null, sq: null }; S.opFirst = null; S.ref = null; }
+  function reset() { S.room = { name: $('csName').value.trim() || 'Pièce', h: S.h, pts: [], ops: [], ceil: null, door: null, sq: null, samples: [], strokes: [], outline: null }; S.opFirst = null; S.ref = null; S.rec = false; }
+  function setMode(m) {
+    S.mode = m; try { localStorage.setItem(MK, m); } catch (e) {}
+    $('csMSweep').classList.toggle('on', m === 'sweep'); $('csMCorn').classList.toggle('on', m !== 'sweep');
+    $('csMSweep').setAttribute('aria-checked', m === 'sweep'); $('csMCorn').setAttribute('aria-checked', m !== 'sweep');
+    $('csHow').innerHTML = m === 'sweep'
+      ? 'Placez-vous vers le milieu de la pièce, à un endroit d’où vous voyez tous les murs. Visez avec le viseur <b>la ligne où le mur touche le sol</b>, <b>maintenez le bouton rouge</b> et suivez cette ligne en tournant lentement sur vous-même (environ 30 secondes pour un tour). Lâchez le bouton quand un meuble cache le bas du mur, et reprenez après. Le contour de la pièce se dessine comme un radar.'
+      : 'Placez-vous vers le milieu de la pièce. Vous allez viser avec la caméra chaque <b>coin au ras du sol</b>, en tournant sur vous-même, sans vous déplacer. Utile pour les pièces aux murs en biais.';
+  }
   function go(step) {
     S.step = step;
     $('csSet').hidden = step !== 'setup'; $('csDoor').hidden = step !== 'door'; $('csRes').hidden = step !== 'result';
-    const aiming = ['align', 'corners', 'openings', 'ceiling'].includes(step);
+    const aiming = ['align', 'corners', 'sweep', 'openings', 'ceiling'].includes(step);
+    $('cs').classList.toggle('sweep', step === 'sweep'); if (step !== 'sweep') recOff(true);
     for (const id of ['csX', 'csBot', 'csMap']) $(id).style.display = aiming ? '' : 'none';
     $('csOps').hidden = step !== 'openings';
     if (step === 'door') drawPlan($('csDoorC'), null, true);
@@ -3134,18 +3334,21 @@ if (typeof module !== 'undefined') module.exports = CR;
     const msg = {
       align: S.opFirst ? 'Visez le sol sous le bord DROIT de cette porte' : 'Visez le sol sous le bord GAUCHE de la porte par laquelle vous êtes entré',
       corners: n === 0 ? 'Visez le 1er coin, là où deux murs touchent le sol, puis appuyez sur le bouton rouge' : 'Coin ' + (n + 1) + ' : tournez sur vous-même vers le coin suivant (toujours dans le même sens)',
+      sweep: sweepMsg(),
       openings: S.opFirst ? 'Visez le sol sous le bord DROIT de ' + T : 'Portes et fenêtres (facultatif) : visez le sol sous le bord GAUCHE de ' + T,
       ceiling: 'Visez la ligne où un mur touche le plafond (hauteur sous plafond)'
     }[S.step];
     if (msg) $('csMsg').textContent = msg;
     if (!$('csBot')) return;
-    $('csUndo').disabled = S.step === 'corners' ? n === 0 && !S.ref : S.step === 'openings' ? !S.opFirst && !(r && r.ops.length) : S.step === 'align' ? !S.opFirst : false;
-    $('csNext').textContent = { align: 'Passer', corners: n >= 3 ? 'Fermer la pièce' : 'Suivant', openings: 'Terminé', ceiling: 'Passer' }[S.step] || 'Suivant';
-    $('csNext').disabled = S.step === 'corners' && n < 3;
+    $('csUndo').disabled = S.step === 'sweep' ? !(r && r.strokes.length) && !S.ref : S.step === 'corners' ? n === 0 && !S.ref : S.step === 'openings' ? !S.opFirst && !(r && r.ops.length) : S.step === 'align' ? !S.opFirst : false;
+    $('csNext').textContent = { align: 'Passer', corners: n >= 3 ? 'Fermer la pièce' : 'Suivant', sweep: 'Terminer', openings: 'Terminé', ceiling: 'Passer' }[S.step] || 'Suivant';
+    $('csNext').disabled = (S.step === 'corners' && n < 3) || (S.step === 'sweep' && !(r && r.outline));
+    $('csUndo').textContent = S.step === 'sweep' ? 'Effacer le dernier trait' : 'Annuler';
+    $('csShot').setAttribute('aria-label', S.step === 'sweep' ? 'Maintenir pour relever le bas des murs' : 'Valider la visée');
     drawMap();
   }
   function live() {
-    if (!['align', 'corners', 'openings', 'ceiling'].includes(S.step) || !S.f) return;
+    if (!['align', 'corners', 'sweep', 'openings', 'ceiling'].includes(S.step) || !S.f) return;
     const R = $('csRead');
     if (S.step === 'ceiling') {
       const c = C.ceiling(S.room.sq || S.room.pts, S.f, S.h);
@@ -3158,6 +3361,7 @@ if (typeof module !== 'undefined') module.exports = CR;
     drawMap(p);
   }
   function shot() {
+    if (S.step === 'sweep') return; // the sweep uses press-and-hold
     const a = steadyAim();
     if (!a) return flash('Capteurs pas encore prêts…');
     if (a.wander > 2.5) return flash('Tenez le téléphone immobile une seconde, puis appuyez.');
@@ -3172,7 +3376,7 @@ if (typeof module !== 'undefined') module.exports = CR;
     if (!p) return flash('Visez plus bas : un point au ras du sol.');
     if (S.step === 'align') {
       if (!S.opFirst) { S.opFirst = p; ui(); return; }
-      r.door = [S.opFirst, p]; S.opFirst = null; return go('corners');
+      r.door = [S.opFirst, p]; S.opFirst = null; return go(firstStep());
     }
     if (S.step === 'corners') { r.pts.push(p); return ui(); }
     if (S.step === 'openings') {
@@ -3187,15 +3391,22 @@ if (typeof module !== 'undefined') module.exports = CR;
     const r = S.room;
     if (S.step === 'align') { S.opFirst = null; return ui(); }
     if (S.step === 'corners') { if (r.pts.length) r.pts.pop(); else if (S.ref) { r.door = null; S.ref = null; return go('door'); } return ui(); }
+    if (S.step === 'sweep') { if (r.strokes.length) { r.samples.length = r.strokes.pop(); outline(true); } else if (S.ref) { r.door = null; S.ref = null; return go('door'); } return ui(); }
     if (S.step === 'openings') { if (S.opFirst) S.opFirst = null; else r.ops.pop(); return ui(); }
     if (S.step === 'ceiling') return go('openings');
   }
   function next() {
     const r = S.room;
-    if (S.step === 'align') { S.ref = null; S.opFirst = null; return go('corners'); }
-    if (S.step === 'corners') {
+    if (S.step === 'align') { S.ref = null; S.opFirst = null; return go(firstStep()); }
+    if (S.step === 'sweep') {
+      outline(true);
+      if (!r.outline) return flash('Pas assez de murs relevés : continuez le tour en suivant le bas des murs.');
+      if (!r.outline.inside) return flash('Le contour ne vous entoure pas : continuez le tour complet autour de vous.');
+      r.pts = r.outline.pts.map(p => p.slice());
+    }
+    if (S.step === 'corners' || S.step === 'sweep') {
       if (r.pts.length < 3) return;
-      r.sq = C.square(r.pts);
+      r.sq = S.step === 'sweep' ? r.pts.map(p => p.slice()) : C.square(r.pts);
       if (r.door) { const o = C.attach(r.sq, r.door[0], r.door[1]); r.ops.push({ type: 'door', wall: o.wall, offset: o.offset, width: o.width, shared: true }); }
       return go('openings');
     }
@@ -3203,6 +3414,44 @@ if (typeof module !== 'undefined') module.exports = CR;
     if (S.step === 'ceiling') return go('result');
   }
   function flash(t) { $('csMsg').textContent = t; clearTimeout(S.ft); S.ft = setTimeout(ui, 2200); }
+
+  /* ---------- radar sweep ---------- */
+  function recOn() {
+    if (S.rec) return; S.rec = true; S.room.strokes.push(S.room.samples.length); S.prev = null;
+    $('csShot').classList.add('rec'); if (navigator.vibrate) navigator.vibrate(10); ui();
+  }
+  function recOff(quiet) {
+    if (!S.rec) return; S.rec = false; const sh = $('csShot'); if (sh) sh.classList.remove('rec');
+    const r = S.room; if (r && r.strokes.length && r.strokes[r.strokes.length - 1] === r.samples.length) r.strokes.pop(); // empty stroke
+    if (!quiet) { outline(true); ui(); }
+  }
+  function record(f) {
+    const p = C.floorPoint(f, S.h); if (!p) { S.warn = 'low'; return; }
+    if (C.errPerDegree(f, S.h) > 0.4) { S.warn = 'far'; return; } // too far / grazing: too imprecise
+    S.warn = null;
+    const r = S.room, last = r.samples[r.samples.length - 1];
+    if (last && Math.hypot(p[0] - last[0], p[1] - last[1]) < 0.01) return;
+    r.samples.push(p);
+    if (r.samples.length > 6000) r.samples.splice(0, 1000);
+    outline(false);
+  }
+  function outline(now) { // recompute the room outline at most once a second while recording
+    const r = S.room, t = performance.now();
+    if (!now && t - S.prevT < 900) return;
+    S.prevT = t;
+    let res = null; try { res = r.samples.length > 40 ? C.sweepOutline(r.samples, { h: S.h }) : null; } catch (e) { res = null; }
+    r.outline = res; ui();
+  }
+  function sweepMsg() {
+    const r = S.room; if (!r) return '';
+    const cov = C.coverage(r.samples).filter(c => c >= 3).length * 10;
+    if (S.rec && S.warn === 'low') return 'Visez plus bas : la ligne où le mur touche le sol';
+    if (S.rec && S.warn === 'far') return 'Trop loin pour être précis : rapprochez-vous de ce mur ou passez au suivant';
+    if (!r.samples.length) return 'Visez le bas d’un mur, MAINTENEZ le bouton rouge et suivez la ligne mur / sol en tournant lentement';
+    if (S.rec) return 'Continuez à suivre le bas des murs… Lâchez si un meuble le cache. Tour : ' + cov + '° / 360°';
+    if (cov < 300) return 'Tour : ' + cov + '° / 360°. Reprenez où vous vous êtes arrêté (maintenez le bouton rouge)';
+    return r.outline ? 'Tour complet : ' + r.outline.pts.length + ' murs trouvés. Touchez « Terminer », ou complétez les zones manquantes' : 'Tour complet, mais les murs ne sont pas nets : repassez lentement sur le bas des murs';
+  }
 
   /* ---------- doors already in the project (contract coordinates: y up) ---------- */
   function knownDoors() {
@@ -3219,9 +3468,9 @@ if (typeof module !== 'undefined') module.exports = CR;
     }
     return out;
   }
-  function planView(cv, extra) { // fit all rooms (+ extra points) in the canvas; y up on screen
+  function planView(cv, extra, only) { // fit all rooms (+ extra points; or only them) in the canvas; y up on screen
     const pts = [];
-    if (typeof LIEU !== 'undefined' && LIEU.rooms) for (const rm of LIEU.rooms) for (const p of rm.pts) pts.push([p[0], -p[1]]);
+    if (!only && typeof LIEU !== 'undefined' && LIEU.rooms) for (const rm of LIEU.rooms) for (const p of rm.pts) pts.push([p[0], -p[1]]);
     for (const p of extra || []) pts.push(p);
     if (!pts.length) pts.push([0, 0]);
     let x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0])), y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1]));
@@ -3254,7 +3503,9 @@ if (typeof module !== 'undefined') module.exports = CR;
   /* ---------- the small live plan (you are in the middle) ---------- */
   function drawMap(aimPt) {
     const cv = $('csMap'); if (!cv || !S.room) return;
-    const g = cv.getContext('2d'), r = S.room, pts = r.sq || r.pts; g.clearRect(0, 0, cv.width, cv.height);
+    const g = cv.getContext('2d'), r = S.room; g.clearRect(0, 0, cv.width, cv.height);
+    if (S.step === 'sweep') return drawRadar(g, cv, aimPt);
+    const pts = r.sq || r.pts;
     const all = pts.concat(aimPt ? [aimPt] : [], [[0, 0]]), m = Math.max(2, ...all.map(p => Math.max(Math.abs(p[0]), Math.abs(p[1])))) * 1.15, k = cv.width / 2 / m;
     const P = p => [cv.width / 2 + p[0] * k, cv.height / 2 - p[1] * k];
     if (pts.length) {
@@ -3266,25 +3517,43 @@ if (typeof module !== 'undefined') module.exports = CR;
     g.fillStyle = '#4aa3ff'; g.beginPath(); g.arc(...P([0, 0]), 8, 0, 7); g.fill();
   }
 
+  function drawRadar(g, cv, aimPt) {
+    const r = S.room, ol = r.outline, all = r.samples.concat(ol ? ol.pts : [], aimPt ? [aimPt] : []);
+    const m = Math.max(2, ...all.map(p => Math.max(Math.abs(p[0]), Math.abs(p[1])))) * 1.12, k = cv.width / 2 / m, c = cv.width / 2;
+    const P = p => [c + p[0] * k, c - p[1] * k];
+    // coverage ring: green where the bottom of the walls has been followed
+    const cov = C.coverage(r.samples), R0 = cv.width / 2 - 5;
+    for (let i = 0; i < 36; i++) {
+      g.strokeStyle = cov[i] >= 3 ? '#3ecf8e' : '#ffffff33'; g.lineWidth = 6; g.beginPath();
+      g.arc(c, c, R0, -(i + 1) * Math.PI / 18 + 0.02, -i * Math.PI / 18 - 0.02); g.stroke();
+    }
+    g.fillStyle = '#ffffffaa'; for (let i = 0; i < r.samples.length; i += 2) { const q = P(r.samples[i]); g.fillRect(q[0] - 1, q[1] - 1, 2, 2); }
+    if (ol) { g.beginPath(); ol.pts.forEach((p, i) => i ? g.lineTo(...P(p)) : g.moveTo(...P(p))); g.closePath(); g.strokeStyle = '#ffb547'; g.lineWidth = 3; g.stroke(); }
+    if (aimPt) { const q = P(aimPt); g.strokeStyle = S.rec ? '#ff5a36' : '#ffffff99'; g.lineWidth = 2; g.beginPath(); g.moveTo(c, c); g.lineTo(...q); g.stroke(); g.fillStyle = S.rec ? '#ff5a36' : '#fff'; g.beginPath(); g.arc(...q, 4, 0, 7); g.fill(); }
+    g.fillStyle = '#4aa3ff'; g.beginPath(); g.arc(c, c, 6, 0, 7); g.fill();
+  }
+
   /* ---------- result ---------- */
   function placed() { // the room in plan coordinates (aligned on the chosen door, if any)
     const r = S.room, pts = r.sq;
     if (S.ref && r.door) {
       const al = C.alignOnDoor(pts, r.door, S.ref.q, S.ref.poly);
-      return { pts: pts.map(al.T), aligned: true };
+      return { pts: pts.map(al.T), aligned: true, T: al.T };
     }
-    return { pts, aligned: false };
+    return { pts, aligned: false, T: p => p };
   }
   function result() {
     const r = S.room, pl = placed(), pts = pl.pts, n = pts.length, A = Math.abs(C.area(pts));
     $('csResT').textContent = r.name + ' : ' + fmt(A, 1) + ' m²';
     const cv = $('csResC'), g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
     const show = pl.aligned ? pts : pts;
-    const V = planView(cv, show);
+    const V = planView(cv, show, !pl.aligned);
     if (pl.aligned && typeof LIEU !== 'undefined') for (const rm of LIEU.rooms) {
       g.beginPath(); rm.pts.forEach((p, i) => { const q = V.P([p[0], -p[1]]); i ? g.lineTo(...q) : g.moveTo(...q); }); g.closePath(); g.fillStyle = '#e4ddd3'; g.fill();
     }
-    g.beginPath(); show.forEach((p, i) => i ? g.lineTo(...V.P(p)) : g.moveTo(...V.P(p))); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#2a2622'; g.lineWidth = 3; g.stroke();
+    g.beginPath(); show.forEach((p, i) => i ? g.lineTo(...V.P(p)) : g.moveTo(...V.P(p))); g.closePath(); g.fillStyle = '#fff'; g.fill();
+    if (r.samples && r.samples.length) { g.fillStyle = '#ff5a3655'; for (let i = 0; i < r.samples.length; i += 2) { const q = V.P(pl.T(r.samples[i])); g.fillRect(q[0] - 1.5, q[1] - 1.5, 3, 3); } }
+    g.strokeStyle = '#2a2622'; g.lineWidth = 3; g.stroke();
     g.font = '600 15px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const sel = $('csWall'); sel.innerHTML = '';
     for (let i = 0; i < n; i++) {
@@ -3299,6 +3568,7 @@ if (typeof module !== 'undefined') module.exports = CR;
     }
     $('csResS').textContent = (r.ceil ? 'Hauteur sous plafond ' + fmt(r.ceil) + ' m. ' : 'Plafond non visé : 2,50 m par défaut. ') +
       r.ops.length + ' ouverture' + (r.ops.length > 1 ? 's' : '') + '. ' + (pl.aligned ? 'Placée contre la pièce voisine par la porte commune. ' : '') +
+      (r.samples && r.samples.length ? 'Points rouges : le bas des murs relevé ; trait noir : le plan calculé. S’ils ne se superposent pas, touchez « Recommencer ». ' : '') +
       'Précision attendue : environ ±10 cm par mur si vous avez visé avec soin ; corrigez avec une mesure pour la meilleure précision.';
   }
   function fix() {
@@ -3308,13 +3578,14 @@ if (typeof module !== 'undefined') module.exports = CR;
     if (k < 0.7 || k > 1.3) { $('csResS').textContent = 'Écart de plus de 30 % : vérifiez le mur choisi et la mesure.'; return; }
     const s = C.scaleTo({ pts: r.sq, ops: r.ops, ceil: r.ceil, h: S.h, door: r.door }, w, L);
     r.sq = s.pts; r.ops = s.ops; r.ceil = s.ceil; r.door = s.door; S.h = s.h; r.scaled = true; r.pts = r.pts.map(p => [p[0] * k, p[1] * k]);
+    if (r.samples) r.samples = r.samples.map(p => [p[0] * k, p[1] * k]);
     try { localStorage.setItem(HK, String(S.h)); } catch (e) {}
     $('csLen').value = ''; result();
     $('csResS').textContent = 'Corrigé (×' + fmt(k, 3) + '). Hauteur du téléphone retenue : ' + fmt(S.h) + ' m. ' + $('csResS').textContent;
   }
   function add() {
     const r = S.room, pl = placed();
-    const scan = C.toScan([{ name: r.name, pts: pl.pts, ops: r.ops, ceil: r.ceil }], { scale_method: r.scaled ? 'tape' : 'phone-height', phone_height_m: S.h });
+    const scan = C.toScan([{ name: r.name, pts: pl.pts, ops: r.ops, ceil: r.ceil }], { scale_method: r.scaled ? 'tape' : 'phone-height', phone_height_m: S.h, capture: S.mode === 'sweep' ? 'web-sweep' : 'web-corners' });
     try {
       if (pl.aligned) { // keep the coordinates as they are (the app would otherwise put the room beside the others)
         const orig = window.addRooms; window.addRooms = R => orig(Object.assign({}, R, { proj: true }));
