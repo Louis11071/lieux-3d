@@ -110,12 +110,12 @@ body.touring #imp,body.touring #proj,body.touring #empty{display:none!important}
 <div class="box" id="toast" hidden role="status"></div>
 <div class="box" id="pad"><button data-k="KeyW" aria-label="Avancer">▲</button><button data-k="KeyA" aria-label="Gauche">◀</button><button data-k="KeyS" aria-label="Reculer">▼</button><button data-k="KeyD" aria-label="Droite">▶</button></div>
 <div class="box" id="imp" hidden role="dialog" aria-label="Importer une pièce"><div class="sh"><h2>Importer une pièce</h2><button id="impX" aria-label="Fermer">✕</button></div>
-<div class="tb"><small><b>1.</b> Filmez la pièce avec l’app gratuite <b>Stray Scanner</b> sur un iPhone Pro (avec LiDAR) : marchez lentement, montrez chaque mur, chaque coin et la porte, et levez le téléphone vers le plafond. <b>2.</b> Dans l’app <b>Fichiers</b>, ouvrez le dossier de Stray Scanner, appui long sur l’enregistrement, puis « Compresser ». <b>3.</b> Importez le fichier <b>.zip</b> ici. Le plan est calculé dans votre appareil, rien n’est envoyé, et la pièce s’ajoute à « <span id="impP"></span> ».</small>
+<div class="tb"><small><b>📷 Scanner avec la caméra</b> (tout téléphone) : debout dans la pièce, visez chaque coin au ras du sol ; le plan se dessine (±10 cm environ). La pièce s’ajoute à « <span id="impP"></span> ».</small><button id="impCam" class="wide pri big">📷 Scanner une pièce</button><small><b>Plus précis, iPhone Pro (LiDAR)</b> : filmez avec l’app gratuite <b>Stray Scanner</b>, puis dans l’app <b>Fichiers</b>, appui long sur l’enregistrement → « Compresser », et importez le <b>.zip</b>. Tout est calculé dans votre appareil, rien n’est envoyé.</small>
 <button id="impPick" class="wide pri big">Importer une vidéo</button><input type="file" id="impIn" accept="video/*,.mp4,.mov,.m4v,.webm" hidden>
 <div id="scan" hidden><div class="sv"><video id="scanV" muted playsinline preload="auto"></video><i></i></div><div id="scanBar"></div><small id="scanT"></small></div><small id="impF"></small>
 <div id="impHintW"><label for="impHint" class="lbl">Une mesure connue (facultatif, avant d’importer)</label><input id="impHint" maxlength="200" autocomplete="off" placeholder="ex. le mur de la fenêtre fait 4,20 m">
 <label class="r"><span>Images envoyées à Claude</span><output id="impNo">16</output><input type="range" id="impN" min="6" max="20" step="1" value="16"></label></div>
-<button id="impGo" class="wide" hidden>Relancer le scan</button><button id="impZip" class="wide pri big">Importer un enregistrement Stray Scanner (.zip)</button><input type="file" id="impZipF" accept=".zip,application/zip,application/x-zip-compressed" hidden><div id="zipRun" hidden><progress id="zipBar" max="1" value="0"></progress><small id="zipT"></small><button id="zipStop" class="wide">Arrêter</button></div><button id="impScan" class="wide">Importer un scan déjà calculé (.json)</button><input type="file" id="impScanF" accept=".json,application/json" hidden><button id="pubInfo" type="button">🔒 Vos scans restent sur cet appareil. En savoir plus</button><button id="impStop" class="wide" hidden>Arrêter</button>
+<button id="impGo" class="wide" hidden>Relancer le scan</button><button id="impZip" class="wide">Importer un enregistrement Stray Scanner (.zip)</button><input type="file" id="impZipF" accept=".zip,application/zip,application/x-zip-compressed" hidden><div id="zipRun" hidden><progress id="zipBar" max="1" value="0"></progress><small id="zipT"></small><button id="zipStop" class="wide">Arrêter</button></div><button id="impScan" class="wide">Importer un scan déjà calculé (.json)</button><input type="file" id="impScanF" accept=".json,application/json" hidden><button id="pubInfo" type="button">🔒 Vos scans restent sur cet appareil. En savoir plus</button><button id="impStop" class="wide" hidden>Arrêter</button>
 <p id="impSt" role="status" hidden></p><div id="impFilm"></div><div id="impSeg" hidden><b>Les pièces de la vidéo</b><small>Vérifiez le découpage proposé : touchez une image pour commencer une nouvelle pièce à cet endroit, ou une image marquée ✂ pour retirer la coupure. Les passages qui reviennent dans une pièce déjà filmée sont repérés (↺) et portent le même nom. Nommez chaque pièce : un même nom regroupe les passages dans la même pièce, et le nom d’une pièce déjà dans le projet la raccorde.</small><div id="impSegL"></div><div class="row"><button id="impSegGo" class="pri">Reconstruire</button><button id="impSeg1">Une seule pièce</button></div><datalist id="impNoms"><option value="Entrée"><option value="Couloir"><option value="Séjour"><option value="Salon"><option value="Cuisine"><option value="Salle à manger"><option value="Chambre"><option value="Chambre 2"><option value="Bureau"><option value="Salle de bain"><option value="Salle d’eau"><option value="WC"><option value="Buanderie"><option value="Dressing"><option value="Palier"><option value="Cellier"><option value="Garage"></datalist></div>
 <div id="impRes" hidden><canvas id="impC" aria-label="Plan estimé"></canvas><button id="impPlan" class="wide">Voir et corriger le plan</button><b id="impRN"></b><small id="impRS"></small><ul id="impML" aria-label="Pièces trouvées"></ul><div class="row"><button id="impAdd" class="pri">Ajouter au projet</button><button id="impNo2">Ignorer</button></div></div>
 <h3>Ou une pièce vide</h3><div class="row dims"><label>Longueur<input id="eL" type="number" min="1" max="30" step=".1" value="5"></label><label>Largeur<input id="eW" type="number" min="1" max="30" step=".1" value="4"></label><label>Hauteur<input id="eH" type="number" min="1.8" max="6" step=".05" value="2.5"></label></div>
@@ -124,7 +124,7 @@ body.touring #imp,body.touring #proj,body.touring #empty{display:none!important}
 <div class="tb"><form id="projF"><label for="projRn" class="lbl">Nom du projet ouvert</label><div class="row"><input id="projRn" maxlength="40" autocomplete="off"><button>Renommer</button></div></form>
 <button id="projNew" class="wide pri">Nouveau projet</button><small>Un nouveau projet part vide. « Importer » ajoute une pièce au projet ouvert.</small>
 <h3>Mes projets</h3><ul id="projL"></ul><small>Les projets sont gardés dans ce navigateur.</small></div></div>
-<div class="box" id="empty" hidden><h2>Projet vide</h2><p>Importez le scan d’une pièce réelle pour la voir ici en 3D, ou partez d’une pièce vide. Ajoutez ensuite d’autres pièces au même projet.</p><div class="row"><button id="emImp" class="pri">Importer un scan</button><button id="emBox">Pièce vide 5 × 4 m</button></div></div>
+<div class="box" id="empty" hidden><h2>Projet vide</h2><p>Scannez une pièce réelle avec la caméra du téléphone pour la voir ici en 3D, ou partez d’une pièce vide. Ajoutez ensuite d’autres pièces au même projet.</p><div class="row"><button id="emImp" class="pri">📷 Scanner une pièce</button><button id="emBox">Pièce vide 5 × 4 m</button></div></div>
 <script>
 window.LIEUX_PUBLIC=true;
 window.claude={use:async n=>n==='downloads'?{save:async({filename,data})=>{
@@ -2208,7 +2208,7 @@ furniture();
  document.getElementById('pubNoteOk').onclick=()=>{n.hidden=true;try{localStorage.setItem(k,'1')}catch(e){}};
  document.getElementById('pubInfo').onclick=()=>{n.hidden=false};
  /* "Projet vide" > Importer : ouvre le choix d'un fichier de scan au lieu d'une vidéo */
- const em=document.getElementById('emImp');if(em)em.onclick=()=>{showPanel('imp','impBtn',true);projUi();impUi();document.getElementById('impZipF').click()};
+ const em=document.getElementById('emImp');if(em)em.onclick=()=>{showPanel('imp','impBtn',true);projUi();impUi();window.CornerScanner&&CornerScanner.open()};
 })();
 </script>
 <script id="lieuxScanSrc" type="text/plain">
@@ -2818,5 +2818,495 @@ if (typeof window !== 'undefined') window.LieuxScan = LS;
   W.onerror=()=>{URL.revokeObjectURL(url);stop();impShow('Le calcul a échoué (mémoire insuffisante ?). Essayez un enregistrement plus court.',1)};
   W.postMessage({file:f,name:nom})};
 })();
+</script>
+<script>
+/* Lieux en 3D: "aim at the corners" room scanner, the maths (no camera, no DOM: testable alone).
+
+   You stand in the room and aim the phone's camera at each corner where two walls meet the floor.
+   The phone's tilt sensors give the direction the camera looks at; with the height at which you
+   hold the phone, the point where that direction meets the floor is the corner:
+       distance on the floor = height / tan(angle below the horizon).
+   The phone is held in front of you (about 25 cm): when you turn on the spot it moves on a small
+   circle, which is taken into account.
+   Coordinates: metres, x/y on the floor, z up, origin under you (lieux-scan/1 contract world).
+*/
+(function () {
+'use strict';
+const CR = {};
+
+/* direction the back camera looks at, from DeviceOrientationEvent angles (degrees, W3C: R = Rz(a) Rx(b) Ry(g)) */
+CR.forward = function (alpha, beta, gamma) {
+  const r = Math.PI / 180, a = alpha * r, b = beta * r, g = gamma * r;
+  const sa = Math.sin(a), ca = Math.cos(a), sb = Math.sin(b), cb = Math.cos(b), sg = Math.sin(g), cg = Math.cos(g);
+  return [-sg * ca - cg * sb * sa, -sg * sa + cg * sb * ca, -cb * cg];
+};
+/* inverse, for tests: angles that make the camera look along f, phone upright (no roll) */
+CR.anglesFor = function (f) {
+  const h = Math.hypot(f[0], f[1]), b = Math.atan2(h, -f[2]);       // b = 0: looking straight down, 90: horizon
+  const a = Math.atan2(-f[0], f[1]);                                    // heading (0 = +y)
+  return [a * 180 / Math.PI, b * 180 / Math.PI, 0];
+};
+CR.mean = function (fs) { // average of several directions (a steadier aim)
+  const s = [0, 0, 0]; for (const f of fs) { s[0] += f[0]; s[1] += f[1]; s[2] += f[2]; }
+  const l = Math.hypot(s[0], s[1], s[2]) || 1; return [s[0] / l, s[1] / l, s[2] / l];
+};
+CR.elevDeg = f => Math.atan2(f[2], Math.hypot(f[0], f[1])) * 180 / Math.PI; // + up, - down
+
+/* where the camera's direction meets the floor; null when not looking down enough */
+CR.floorPoint = function (f, h, arm = 0.25, minDown = 8) {
+  const fh = Math.hypot(f[0], f[1]);
+  if (CR.elevDeg(f) > -minDown || fh < 1e-6) return null;
+  const u = [f[0] / fh, f[1] / fh], t = h / -f[2];
+  return [arm * u[0] + t * f[0], arm * u[1] + t * f[1]];
+};
+/* expected error (m) of a floor point for a 1 degree aiming error: used to warn "too far" */
+CR.errPerDegree = function (f, h) {
+  const th = -CR.elevDeg(f) * Math.PI / 180; if (th <= 0) return Infinity;
+  return h / Math.sin(th) ** 2 * Math.PI / 180;
+};
+
+const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+CR.area = p => { let s = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; s += p[i][0] * q[1] - q[0] * p[i][1]; } return s / 2; };
+
+/* square the room: walls within tol degrees of the room's main directions become exactly parallel/perpendicular */
+CR.square = function (pts, tol = 10) {
+  const n = pts.length; if (n < 3) return pts.slice();
+  let sx = 0, sy = 0;
+  for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n], L = len(a, b), t = 4 * Math.atan2(b[1] - a[1], b[0] - a[0]); sx += L * Math.cos(t); sy += L * Math.sin(t); }
+  const phi = Math.atan2(sy, sx) / 4; // main direction (mod 90 degrees)
+  const lines = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % n], ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    let d = ((ang - phi) * 180 / Math.PI % 90 + 90) % 90; if (d > 45) d -= 90;
+    const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const dir = Math.abs(d) < tol ? ang - d * Math.PI / 180 : ang;
+    lines.push({ p: m, u: [Math.cos(dir), Math.sin(dir)] });
+  }
+  const out = [];
+  for (let i = 0; i < n; i++) { // corner i = wall (i-1) meets wall i
+    const A = lines[(i - 1 + n) % n], B = lines[i], den = A.u[0] * B.u[1] - A.u[1] * B.u[0];
+    if (Math.abs(den) < 1e-6) { out.push(pts[i].slice()); continue; }
+    const t = ((B.p[0] - A.p[0]) * B.u[1] - (B.p[1] - A.p[1]) * B.u[0]) / den;
+    out.push([A.p[0] + t * A.u[0], A.p[1] + t * A.u[1]]);
+  }
+  return out;
+};
+
+/* a door/window from the floor points below its two edges: nearest wall, offset of its centre, width */
+CR.attach = function (pts, p1, p2) {
+  const n = pts.length; let best = null;
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % n], L = len(a, b), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+    const pr = p => (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1], off = p => Math.abs((p[0] - a[0]) * u[1] - (p[1] - a[1]) * u[0]);
+    const s1 = pr(p1), s2 = pr(p2), d = (off(p1) + off(p2)) / 2 + Math.max(0, -Math.min(s1, s2)) + Math.max(0, Math.max(s1, s2) - L);
+    if (!best || d < best.d) best = { d, wall: i, s1: Math.max(0, Math.min(L, s1)), s2: Math.max(0, Math.min(L, s2)), L };
+  }
+  const w = Math.abs(best.s2 - best.s1);
+  return { wall: best.wall, offset: (best.s1 + best.s2) / 2, width: w, dist: best.d };
+};
+
+/* ceiling height from aiming at the line where a wall meets the ceiling */
+CR.ceiling = function (pts, f, h, arm = 0.25) {
+  const fh = Math.hypot(f[0], f[1]); if (CR.elevDeg(f) < 5 || fh < 1e-6) return null;
+  const u = [f[0] / fh, f[1] / fh], o = [arm * u[0], arm * u[1]];
+  let tmin = Infinity;
+  for (let i = 0; i < pts.length; i++) { // ray from the phone, horizontally, to the first wall
+    const a = pts[i], b = pts[(i + 1) % pts.length], e = [b[0] - a[0], b[1] - a[1]], den = u[0] * e[1] - u[1] * e[0];
+    if (Math.abs(den) < 1e-9) continue;
+    const t = ((a[0] - o[0]) * e[1] - (a[1] - o[1]) * e[0]) / den, s = ((a[0] - o[0]) * u[1] - (a[1] - o[1]) * u[0]) / den;
+    if (t > 0.05 && s >= -0.01 && s <= 1.01) tmin = Math.min(tmin, t);
+  }
+  if (!isFinite(tmin)) return null;
+  return h + tmin * f[2] / fh;
+};
+
+/* scale everything so that one wall has the length measured with a tape */
+CR.scaleTo = function (room, wall, metres) {
+  const p = room.pts, L = len(p[wall], p[(wall + 1) % p.length]), k = metres / L;
+  return Object.assign({}, room, {
+    pts: p.map(q => [q[0] * k, q[1] * k]), ceil: room.ceil != null ? room.ceil * k : null, h: room.h * k,
+    door: room.door ? room.door.map(q => [q[0] * k, q[1] * k]) : null,
+    ops: room.ops.map(o => Object.assign({}, o, { offset: o.offset * k, width: o.width * k })), scale: (room.scale || 1) * k
+  });
+};
+
+/* place a new room so that one of its doors sits exactly on a door already in the plan.
+   mine: [p1, p2] floor points of the door in the new room; theirs: [q1, q2] in the plan; other: plan polygon. */
+CR.alignOnDoor = function (pts, mine, theirs, other) {
+  const best = { s: -Infinity };
+  for (const [q1, q2] of [[theirs[0], theirs[1]], [theirs[1], theirs[0]]]) {
+    const am = Math.atan2(mine[1][1] - mine[0][1], mine[1][0] - mine[0][0]), at = Math.atan2(q2[1] - q1[1], q2[0] - q1[0]);
+    const th = at - am, c = Math.cos(th), s = Math.sin(th);
+    const cm = [(mine[0][0] + mine[1][0]) / 2, (mine[0][1] + mine[1][1]) / 2], ct = [(q1[0] + q2[0]) / 2, (q1[1] + q2[1]) / 2];
+    const T = p => [c * (p[0] - cm[0]) - s * (p[1] - cm[1]) + ct[0], s * (p[0] - cm[0]) + c * (p[1] - cm[1]) + ct[1]];
+    const P = pts.map(T);
+    // the right way round puts the new room outside the old one: score = share of new corners outside it
+    let sc = 0; for (const p of P) if (!CR.inPoly(other, p)) sc++;
+    if (!CR.inPoly(other, T([0, 0]))) sc += 2;
+    if (sc > best.s) best.s = sc, best.T = T, best.th = th;
+  }
+  return best;
+};
+CR.inPoly = function (P, p) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+
+/* one scanned room -> lieux-scan/1 (contract world: metres, y "north", z up) */
+CR.toScan = function (rooms, meta) {
+  const r3 = x => Math.round(x * 1000) / 1000;
+  return {
+    format: 'lieux-scan/1',
+    source: Object.assign({ pipeline: 'web-corners-v1', capture: 'web-corners', scale_method: 'phone-height', created: new Date().toISOString().slice(0, 19), warnings: [] }, meta || {}),
+    rooms: rooms.map((r, k) => {
+      const ceil = r.ceil != null ? r.ceil : 2.5, A = Math.abs(CR.area(r.pts));
+      return {
+        id: 'r' + (k + 1), name: r.name, level: 0, floor_z: 0, ceiling_h: r3(ceil), ceiling_measured: r.ceil != null,
+        polygon: r.pts.map(p => [r3(p[0]), r3(p[1])]),
+        openings: r.ops.map((o, i) => ({ id: 'r' + (k + 1) + 'o' + (i + 1), type: o.type, wall: o.wall, offset: r3(o.offset), width: r3(o.width),
+          height: r3(o.type === 'window' ? 1.35 : Math.min(2.04, ceil)), sill: o.type === 'window' ? 0.9 : 0, to_room: null, thickness: null })),
+        area_m2: r3(A), volume_m3: r3(A * ceil), confidence: null
+      };
+    }), objects: [], mesh: null
+  };
+};
+
+if (typeof window !== 'undefined') window.Corners = CR;
+if (typeof module !== 'undefined') module.exports = CR;
+})();
+/* Lieux en 3D: the "aim at the corners" scanner screen (camera as a viewfinder + tilt sensors).
+   Needs corners.js (window.Corners) and the app's globals: LIEU, scanImport, addRooms, showPanel, toast.
+   Nothing is recorded or sent: the camera image is only shown on screen. */
+(function () {
+  'use strict';
+  const C = window.Corners, $ = id => document.getElementById(id);
+  const HK = 'lieux-scan-phone-h';
+  const S = { step: 'off', buf: [], f: null, h: 1.4, room: null, stream: null, sensor: false, refDoors: [], ref: null, opType: 'door', opFirst: null };
+  const fmt = (x, d = 2) => x.toFixed(d).replace('.', ',');
+
+  /* ---------- screen ---------- */
+  const html = `<div id="cs" hidden role="dialog" aria-label="Scanner une pièce">
+<video id="csV" playsinline muted autoplay></video>
+<div id="csX" aria-hidden="true"><i></i><b></b></div>
+<div id="csTop"><button id="csQuit" aria-label="Quitter le scanner">✕</button><div><p id="csMsg"></p><p id="csRead"></p></div></div>
+<canvas id="csMap" width="240" height="240" aria-label="Plan en cours"></canvas>
+<div id="csBot"><div id="csOps" hidden><button data-t="door" class="on">Porte</button><button data-t="window">Fenêtre</button><button data-t="opening">Passage</button></div>
+<div class="row"><button id="csUndo">Annuler</button><button id="csShot" aria-label="Valider la visée"></button><button id="csNext">Suivant</button></div></div>
+<div id="csSet" class="cspanel"><h2>Scanner une pièce</h2>
+<p>Placez-vous vers le milieu de la pièce. Vous allez viser avec la caméra chaque <b>coin au ras du sol</b>, en tournant sur vous-même, sans vous déplacer. Le téléphone calcule le plan avec ses capteurs d’inclinaison.</p>
+<label>Nom de la pièce<input id="csName" maxlength="32" autocomplete="off"></label>
+<label>Hauteur du téléphone quand vous visez (m)<input id="csH" type="text" autocomplete="off" inputmode="decimal"></label>
+<small>Tenez le téléphone devant vous, à hauteur de poitrine, toujours de la même façon. Mesurez une fois cette hauteur au mètre ruban (du sol à l’objectif) : c’est elle qui donne l’échelle. 3 cm d’erreur = environ 2 % sur les longueurs.</small>
+<small>🔒 La caméra sert seulement de viseur : aucune image n’est enregistrée ni envoyée.</small>
+<div class="row"><button id="csGo" class="pri">Démarrer</button><button id="csCancel">Annuler</button></div><p id="csErr" class="err" hidden></p></div>
+<div id="csDoor" class="cspanel" hidden><h2>Par quelle porte êtes-vous entré ?</h2><p>Touchez sur le plan la porte qui relie cette pièce à une pièce déjà scannée. Elle sert à placer la nouvelle pièce au bon endroit.</p>
+<canvas id="csDoorC" width="600" height="420"></canvas><div class="row"><button id="csNoDoor">Pas de porte commune</button></div></div>
+<div id="csRes" class="cspanel" hidden><h2 id="csResT"></h2><canvas id="csResC" width="600" height="420"></canvas><p id="csResS"></p>
+<details><summary>Corriger avec une mesure au mètre ruban</summary><div class="row"><select id="csWall"></select><input id="csLen" type="text" autocomplete="off" inputmode="decimal" placeholder="longueur (m)"><button id="csFix">Corriger</button></div>
+<small>Toutes les longueurs et la hauteur du téléphone sont corrigées dans la même proportion ; les prochaines pièces en profitent.</small></details>
+<div class="row"><button id="csAdd" class="pri">Ajouter au projet</button><button id="csAgain">Recommencer</button></div></div>
+</div>`;
+  const css = `#cs{position:fixed;inset:0;z-index:10000;background:#111;color:#fff;font:15px/1.4 system-ui,-apple-system,sans-serif;touch-action:none;overflow:hidden}
+#cs[hidden]{display:none}#csV{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#csX{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;pointer-events:none}
+#csX i{position:absolute;inset:0;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #0008}
+#csX b{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;background:#ff5a36;border-radius:50%;box-shadow:0 0 0 1px #fff}
+#csX::before,#csX::after{content:"";position:absolute;background:#fff;box-shadow:0 0 0 1px #0006}
+#csX::before{left:50%;top:-18px;bottom:-18px;width:2px;margin-left:-1px}#csX::after{top:50%;left:-18px;right:-18px;height:2px;margin-top:-1px}
+#csTop{position:absolute;left:0;right:0;top:0;display:flex;gap:10px;align-items:flex-start;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;background:linear-gradient(#000c,#0000)}
+#csTop div{flex:1}#csMsg{margin:0;font-weight:600;font-size:16px}#csRead{margin:2px 0 0;font-size:22px;font-weight:700}#csRead.warn{color:#ffb547}
+#csQuit{background:#0008;color:#fff;border:1px solid #fff6;border-radius:50%;width:40px;height:40px;font-size:18px}
+#csMap{position:absolute;right:10px;bottom:150px;width:120px;height:120px;background:#000a;border:1px solid #fff4;border-radius:8px}
+#csBot{position:absolute;left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom) + 12px);background:linear-gradient(#0000,#000c)}
+#csBot .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#csBot .row button:not(#csShot){flex:1;min-height:46px;border-radius:12px;border:1px solid #fff6;background:#0009;color:#fff;font:600 15px system-ui,sans-serif}
+#csBot button:disabled{opacity:.35}
+#csShot{width:76px;height:76px;flex:none;border-radius:50%;border:5px solid #fff;background:#ff5a36;box-shadow:0 0 0 2px #0006}
+#csShot:active{transform:scale(.94)}
+#csOps{display:flex;gap:8px;margin-bottom:10px}#csOps button{flex:1;min-height:38px;border-radius:10px;border:1px solid #fff6;background:#0009;color:#fff;font:600 14px system-ui,sans-serif}
+#csOps button.on{background:#fff;color:#111}
+.cspanel{position:absolute;left:0;right:0;bottom:0;max-height:92%;overflow:auto;background:#fffdf9;color:#2a2622;border-radius:16px 16px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 16px)}
+.cspanel[hidden]{display:none}.cspanel h2{margin:0 0 8px;font-size:19px}.cspanel p{margin:0 0 10px}.cspanel small{display:block;color:#6b625a;margin:0 0 10px}
+.cspanel label{display:block;font-weight:600;margin:0 0 10px}.cspanel input,.cspanel select{display:block;width:100%;box-sizing:border-box;min-height:42px;font:16px system-ui,sans-serif;margin-top:4px;padding:6px 10px;border:1px solid #cfc6bb;border-radius:8px;background:#fff;color:#2a2622}
+.cspanel .row{display:flex;gap:8px;margin-top:8px}.cspanel .row>*{flex:1}.cspanel .row input,.cspanel .row select{margin:0}
+.cspanel button{min-height:46px;border-radius:10px;border:1px solid #cfc6bb;background:#fff;color:#2a2622;font:600 15px system-ui,sans-serif}
+.cspanel button.pri{background:#2a4a5e;border-color:#2a4a5e;color:#fff}.cspanel canvas{width:100%;height:auto;background:#f1ece5;border-radius:10px;display:block;margin:6px 0 10px}
+.cspanel .err{color:#b3261e;font-weight:600}.cspanel details{margin:6px 0 4px}.cspanel summary{font-weight:600;cursor:pointer;padding:6px 0}`;
+
+  function mount() {
+    if ($('cs')) return;
+    const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    const d = document.createElement('div'); d.innerHTML = html; document.body.appendChild(d.firstElementChild);
+    $('csQuit').onclick = () => close(); $('csCancel').onclick = () => close();
+    $('csGo').onclick = start; $('csShot').onclick = shot; $('csUndo').onclick = undo; $('csNext').onclick = next;
+    $('csNoDoor').onclick = () => { S.ref = null; go('corners'); };
+    $('csDoorC').onclick = pickDoor; $('csAdd').onclick = add; $('csAgain').onclick = () => { reset(); go(S.refDoors.length ? 'door' : 'corners'); };
+    $('csFix').onclick = fix;
+    for (const b of $('csOps').querySelectorAll('button')) b.onclick = () => { S.opType = b.dataset.t; S.opFirst = null; for (const x of $('csOps').querySelectorAll('button')) x.classList.toggle('on', x === b); ui(); };
+  }
+
+  /* ---------- sensors ---------- */
+  function onOri(e) {
+    if (e.alpha == null || e.beta == null || e.gamma == null) return;
+    S.sensor = true;
+    const f = C.forward(e.alpha, e.beta, e.gamma);
+    S.buf.push(f); if (S.buf.length > 12) S.buf.shift();
+    S.f = C.mean(S.buf.slice(-4));
+    live();
+  }
+  function steadyAim() { // average of the last readings, and how much they wander (degrees)
+    const fs = S.buf.slice(-10); if (fs.length < 4) return null;
+    const m = C.mean(fs); let w = 0;
+    for (const f of fs) w = Math.max(w, Math.acos(Math.min(1, f[0] * m[0] + f[1] * m[1] + f[2] * m[2])) * 180 / Math.PI);
+    return { f: m, wander: w };
+  }
+
+  /* ---------- flow ---------- */
+  function open() {
+    mount();
+    const n = (typeof LIEU !== 'undefined' && LIEU.rooms ? LIEU.rooms.length : 0) + 1;
+    $('csName').value = 'Pièce ' + n;
+    let h = 1.4; try { const v = parseFloat(localStorage.getItem(HK)); if (v > 0.8 && v < 2) h = v; } catch (e) {}
+    $('csH').value = h.toFixed(2).replace('.', ',');
+    $('csErr').hidden = true;
+    $('cs').hidden = false; go('setup');
+  }
+  function close() {
+    window.removeEventListener('deviceorientation', onOri);
+    if (S.stream) { for (const t of S.stream.getTracks()) t.stop(); S.stream = null; }
+    $('csV').srcObject = null; S.step = 'off'; $('cs').hidden = true;
+  }
+  function start() { // must run straight from the tap: iOS only asks for the sensors and the camera here
+    const DOE = window.DeviceOrientationEvent;
+    const pOri = DOE && typeof DOE.requestPermission === 'function' ? DOE.requestPermission().catch(() => 'denied') : Promise.resolve('granted');
+    const pCam = navigator.mediaDevices && navigator.mediaDevices.getUserMedia
+      ? navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).catch(e => e) : Promise.resolve(new Error('no camera'));
+    const h = parseFloat(String($('csH').value).replace(',', '.'));
+    if (!(h >= 0.8 && h <= 2)) { $('csErr').textContent = 'Indiquez la hauteur du téléphone en mètres, par exemple 1,40.'; $('csErr').hidden = false; return; }
+    S.h = h; try { localStorage.setItem(HK, String(h)); } catch (e) {}
+    pCam.then(cam => { // the viewfinder appears when the camera answers; measuring does not wait for it
+      if (!(cam instanceof MediaStream)) { if (S.step !== 'off' && S.step !== 'setup') flash('Caméra indisponible : visez quand même, les capteurs suffisent pour mesurer.'); return; }
+      if (S.step === 'off') { for (const t of cam.getTracks()) t.stop(); return; }
+      S.stream = cam; $('csV').srcObject = cam; $('csV').play().catch(() => {});
+    });
+    pOri.then(ori => {
+      if (ori !== 'granted') { $('csErr').textContent = 'Sans accès aux capteurs de mouvement, le scanner ne peut pas mesurer. Autorisez-les puis réessayez (sur iPhone : fermez l’onglet et rouvrez la page).'; $('csErr').hidden = false; return; }
+      S.buf = []; S.sensor = false;
+      window.addEventListener('deviceorientation', onOri);
+      setTimeout(() => { if (!S.sensor && S.step !== 'off') { $('csMsg').textContent = 'Aucun capteur d’inclinaison détecté : ce scanner fonctionne sur un téléphone ou une tablette.'; } }, 1500);
+      S.refDoors = knownDoors();
+      reset();
+      go(S.refDoors.length ? 'door' : 'corners');
+    });
+  }
+  function reset() { S.room = { name: $('csName').value.trim() || 'Pièce', h: S.h, pts: [], ops: [], ceil: null, door: null, sq: null }; S.opFirst = null; S.ref = null; }
+  function go(step) {
+    S.step = step;
+    $('csSet').hidden = step !== 'setup'; $('csDoor').hidden = step !== 'door'; $('csRes').hidden = step !== 'result';
+    const aiming = ['align', 'corners', 'openings', 'ceiling'].includes(step);
+    for (const id of ['csX', 'csBot', 'csMap']) $(id).style.display = aiming ? '' : 'none';
+    $('csOps').hidden = step !== 'openings';
+    if (step === 'door') drawPlan($('csDoorC'), null, true);
+    if (step === 'result') result();
+    ui(); live();
+  }
+  function ui() {
+    const r = S.room, n = r ? r.pts.length : 0, T = { door: 'la porte', window: 'la fenêtre', opening: 'le passage' }[S.opType];
+    const msg = {
+      align: S.opFirst ? 'Visez le sol sous le bord DROIT de cette porte' : 'Visez le sol sous le bord GAUCHE de la porte par laquelle vous êtes entré',
+      corners: n === 0 ? 'Visez le 1er coin, là où deux murs touchent le sol, puis appuyez sur le bouton rouge' : 'Coin ' + (n + 1) + ' : tournez sur vous-même vers le coin suivant (toujours dans le même sens)',
+      openings: S.opFirst ? 'Visez le sol sous le bord DROIT de ' + T : 'Portes et fenêtres (facultatif) : visez le sol sous le bord GAUCHE de ' + T,
+      ceiling: 'Visez la ligne où un mur touche le plafond (hauteur sous plafond)'
+    }[S.step];
+    if (msg) $('csMsg').textContent = msg;
+    if (!$('csBot')) return;
+    $('csUndo').disabled = S.step === 'corners' ? n === 0 && !S.ref : S.step === 'openings' ? !S.opFirst && !(r && r.ops.length) : S.step === 'align' ? !S.opFirst : false;
+    $('csNext').textContent = { align: 'Passer', corners: n >= 3 ? 'Fermer la pièce' : 'Suivant', openings: 'Terminé', ceiling: 'Passer' }[S.step] || 'Suivant';
+    $('csNext').disabled = S.step === 'corners' && n < 3;
+    drawMap();
+  }
+  function live() {
+    if (!['align', 'corners', 'openings', 'ceiling'].includes(S.step) || !S.f) return;
+    const R = $('csRead');
+    if (S.step === 'ceiling') {
+      const c = C.ceiling(S.room.sq || S.room.pts, S.f, S.h);
+      R.textContent = c ? 'Plafond ≈ ' + fmt(c) + ' m' : 'Levez le téléphone vers le haut du mur'; R.className = c ? '' : 'warn'; return;
+    }
+    const p = C.floorPoint(S.f, S.h);
+    if (!p) { R.textContent = 'Visez plus bas : le coin au ras du sol'; R.className = 'warn'; return; }
+    const d = Math.hypot(p[0], p[1]), e = C.errPerDegree(S.f, S.h);
+    R.textContent = fmt(d) + ' m' + (e > 0.25 ? ' · loin, visez avec soin' : ''); R.className = e > 0.25 ? 'warn' : '';
+    drawMap(p);
+  }
+  function shot() {
+    const a = steadyAim();
+    if (!a) return flash('Capteurs pas encore prêts…');
+    if (a.wander > 2.5) return flash('Tenez le téléphone immobile une seconde, puis appuyez.');
+    if (navigator.vibrate) navigator.vibrate(15);
+    const r = S.room;
+    if (S.step === 'ceiling') {
+      const c = C.ceiling(r.sq || r.pts, a.f, S.h);
+      if (!c || c < 1.8 || c > 6) return flash('Hauteur impossible : visez la ligne mur / plafond.');
+      r.ceil = c; return go('result');
+    }
+    const p = C.floorPoint(a.f, S.h);
+    if (!p) return flash('Visez plus bas : un point au ras du sol.');
+    if (S.step === 'align') {
+      if (!S.opFirst) { S.opFirst = p; ui(); return; }
+      r.door = [S.opFirst, p]; S.opFirst = null; return go('corners');
+    }
+    if (S.step === 'corners') { r.pts.push(p); return ui(); }
+    if (S.step === 'openings') {
+      if (!S.opFirst) { S.opFirst = p; ui(); return; }
+      const o = C.attach(r.sq, S.opFirst, p); S.opFirst = null;
+      if (o.width < 0.3) return flash('Trop étroit : visez bien les deux bords.');
+      r.ops.push({ type: S.opType, wall: o.wall, offset: o.offset, width: o.width });
+      flash({ door: 'Porte', window: 'Fenêtre', opening: 'Passage' }[S.opType] + ' de ' + fmt(o.width) + ' m ajoutée.'); ui();
+    }
+  }
+  function undo() {
+    const r = S.room;
+    if (S.step === 'align') { S.opFirst = null; return ui(); }
+    if (S.step === 'corners') { if (r.pts.length) r.pts.pop(); else if (S.ref) { r.door = null; S.ref = null; return go('door'); } return ui(); }
+    if (S.step === 'openings') { if (S.opFirst) S.opFirst = null; else r.ops.pop(); return ui(); }
+    if (S.step === 'ceiling') return go('openings');
+  }
+  function next() {
+    const r = S.room;
+    if (S.step === 'align') { S.ref = null; S.opFirst = null; return go('corners'); }
+    if (S.step === 'corners') {
+      if (r.pts.length < 3) return;
+      r.sq = C.square(r.pts);
+      if (r.door) { const o = C.attach(r.sq, r.door[0], r.door[1]); r.ops.push({ type: 'door', wall: o.wall, offset: o.offset, width: o.width, shared: true }); }
+      return go('openings');
+    }
+    if (S.step === 'openings') return go('ceiling');
+    if (S.step === 'ceiling') return go('result');
+  }
+  function flash(t) { $('csMsg').textContent = t; clearTimeout(S.ft); S.ft = setTimeout(ui, 2200); }
+
+  /* ---------- doors already in the project (contract coordinates: y up) ---------- */
+  function knownDoors() {
+    const out = [];
+    if (typeof LIEU === 'undefined' || !LIEU.rooms) return out;
+    for (const rm of LIEU.rooms) {
+      const P = rm.pts.map(p => [p[0], -p[1]]);
+      for (const o of rm.ouv || []) {
+        if (o.t !== 'porte' && o.t !== 'baie') continue;
+        const a = P[o.mur], b = P[(o.mur + 1) % P.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!L) continue;
+        const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], c = [a[0] + u[0] * o.pos, a[1] + u[1] * o.pos];
+        out.push({ room: rm, poly: P, q: [[c[0] - u[0] * o.l / 2, c[1] - u[1] * o.l / 2], [c[0] + u[0] * o.l / 2, c[1] + u[1] * o.l / 2]] });
+      }
+    }
+    return out;
+  }
+  function planView(cv, extra) { // fit all rooms (+ extra points) in the canvas; y up on screen
+    const pts = [];
+    if (typeof LIEU !== 'undefined' && LIEU.rooms) for (const rm of LIEU.rooms) for (const p of rm.pts) pts.push([p[0], -p[1]]);
+    for (const p of extra || []) pts.push(p);
+    if (!pts.length) pts.push([0, 0]);
+    let x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0])), y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1]));
+    const pad = 30, k = Math.min((cv.width - 2 * pad) / Math.max(1, x1 - x0), (cv.height - 2 * pad) / Math.max(1, y1 - y0));
+    const ox = (cv.width - k * (x1 - x0)) / 2, oy = (cv.height - k * (y1 - y0)) / 2;
+    return { k, P: p => [ox + (p[0] - x0) * k, cv.height - (oy + (p[1] - y0) * k)] };
+  }
+  function drawPlan(cv) {
+    const g = cv.getContext('2d'), V = planView(cv); g.clearRect(0, 0, cv.width, cv.height);
+    if (typeof LIEU !== 'undefined') for (const rm of LIEU.rooms) {
+      g.beginPath(); rm.pts.forEach((p, i) => { const q = V.P([p[0], -p[1]]); i ? g.lineTo(...q) : g.moveTo(...q); }); g.closePath();
+      g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#2a2622'; g.lineWidth = 2; g.stroke();
+      const c = rm.pts.reduce((s, p) => [s[0] + p[0] / rm.pts.length, s[1] - p[1] / rm.pts.length], [0, 0]), q = V.P(c);
+      g.fillStyle = '#6b625a'; g.font = '600 16px system-ui'; g.textAlign = 'center'; g.fillText(rm.nom, q[0], q[1]);
+    }
+    for (const d of S.refDoors) {
+      const a = V.P(d.q[0]), b = V.P(d.q[1]);
+      g.strokeStyle = d === S.ref ? '#ff5a36' : '#2a8a5e'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke();
+    }
+    S.view = V;
+  }
+  function pickDoor(ev) {
+    const cv = $('csDoorC'), r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) * cv.width / r.width, y = (ev.clientY - r.top) * cv.height / r.height;
+    let best = null, bd = 50;
+    for (const d of S.refDoors) { const a = S.view.P(d.q[0]), b = S.view.P(d.q[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], dd = Math.hypot(m[0] - x, m[1] - y); if (dd < bd) { bd = dd; best = d; } }
+    if (!best) return;
+    S.ref = best; drawPlan(cv); setTimeout(() => go('align'), 250);
+  }
+
+  /* ---------- the small live plan (you are in the middle) ---------- */
+  function drawMap(aimPt) {
+    const cv = $('csMap'); if (!cv || !S.room) return;
+    const g = cv.getContext('2d'), r = S.room, pts = r.sq || r.pts; g.clearRect(0, 0, cv.width, cv.height);
+    const all = pts.concat(aimPt ? [aimPt] : [], [[0, 0]]), m = Math.max(2, ...all.map(p => Math.max(Math.abs(p[0]), Math.abs(p[1])))) * 1.15, k = cv.width / 2 / m;
+    const P = p => [cv.width / 2 + p[0] * k, cv.height / 2 - p[1] * k];
+    if (pts.length) {
+      g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(...P(p)) : g.moveTo(...P(p))); if (r.sq) g.closePath();
+      g.strokeStyle = '#fff'; g.lineWidth = 4; g.stroke();
+      for (const p of pts) { g.fillStyle = '#ff5a36'; g.beginPath(); g.arc(...P(p), 7, 0, 7); g.fill(); }
+    }
+    if (aimPt) { g.strokeStyle = '#ffb547'; g.lineWidth = 2; g.setLineDash([6, 6]); g.beginPath(); g.moveTo(...P([0, 0])); g.lineTo(...P(aimPt)); g.stroke(); g.setLineDash([]); }
+    g.fillStyle = '#4aa3ff'; g.beginPath(); g.arc(...P([0, 0]), 8, 0, 7); g.fill();
+  }
+
+  /* ---------- result ---------- */
+  function placed() { // the room in plan coordinates (aligned on the chosen door, if any)
+    const r = S.room, pts = r.sq;
+    if (S.ref && r.door) {
+      const al = C.alignOnDoor(pts, r.door, S.ref.q, S.ref.poly);
+      return { pts: pts.map(al.T), aligned: true };
+    }
+    return { pts, aligned: false };
+  }
+  function result() {
+    const r = S.room, pl = placed(), pts = pl.pts, n = pts.length, A = Math.abs(C.area(pts));
+    $('csResT').textContent = r.name + ' : ' + fmt(A, 1) + ' m²';
+    const cv = $('csResC'), g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
+    const show = pl.aligned ? pts : pts;
+    const V = planView(cv, show);
+    if (pl.aligned && typeof LIEU !== 'undefined') for (const rm of LIEU.rooms) {
+      g.beginPath(); rm.pts.forEach((p, i) => { const q = V.P([p[0], -p[1]]); i ? g.lineTo(...q) : g.moveTo(...q); }); g.closePath(); g.fillStyle = '#e4ddd3'; g.fill();
+    }
+    g.beginPath(); show.forEach((p, i) => i ? g.lineTo(...V.P(p)) : g.moveTo(...V.P(p))); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#2a2622'; g.lineWidth = 3; g.stroke();
+    g.font = '600 15px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const sel = $('csWall'); sel.innerHTML = '';
+    for (let i = 0; i < n; i++) {
+      const a = show[i], b = show[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = V.P([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+      g.fillStyle = '#fffdf9'; g.fillRect(m[0] - 30, m[1] - 11, 60, 22); g.fillStyle = '#2a2622'; g.fillText(fmt(L) + ' m', m[0], m[1]);
+      const o = document.createElement('option'); o.value = i; o.textContent = 'Mur ' + (i + 1) + ' (' + fmt(L) + ' m)'; sel.appendChild(o);
+    }
+    for (const o of r.ops) {
+      const a = show[o.wall], b = show[(o.wall + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+      const p1 = V.P([a[0] + u[0] * (o.offset - o.width / 2), a[1] + u[1] * (o.offset - o.width / 2)]), p2 = V.P([a[0] + u[0] * (o.offset + o.width / 2), a[1] + u[1] * (o.offset + o.width / 2)]);
+      g.strokeStyle = o.type === 'window' ? '#4aa3ff' : '#ff5a36'; g.lineWidth = 7; g.beginPath(); g.moveTo(...p1); g.lineTo(...p2); g.stroke();
+    }
+    $('csResS').textContent = (r.ceil ? 'Hauteur sous plafond ' + fmt(r.ceil) + ' m. ' : 'Plafond non visé : 2,50 m par défaut. ') +
+      r.ops.length + ' ouverture' + (r.ops.length > 1 ? 's' : '') + '. ' + (pl.aligned ? 'Placée contre la pièce voisine par la porte commune. ' : '') +
+      'Précision attendue : environ ±10 cm par mur si vous avez visé avec soin ; corrigez avec une mesure pour la meilleure précision.';
+  }
+  function fix() {
+    const w = +$('csWall').value, L = parseFloat(String($('csLen').value).replace(',', '.'));
+    if (!(L > 0.3 && L < 30)) return;
+    const r = S.room, a = r.sq[w], b = r.sq[(w + 1) % r.sq.length], k = L / Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (k < 0.7 || k > 1.3) { $('csResS').textContent = 'Écart de plus de 30 % : vérifiez le mur choisi et la mesure.'; return; }
+    const s = C.scaleTo({ pts: r.sq, ops: r.ops, ceil: r.ceil, h: S.h, door: r.door }, w, L);
+    r.sq = s.pts; r.ops = s.ops; r.ceil = s.ceil; r.door = s.door; S.h = s.h; r.scaled = true; r.pts = r.pts.map(p => [p[0] * k, p[1] * k]);
+    try { localStorage.setItem(HK, String(S.h)); } catch (e) {}
+    $('csLen').value = ''; result();
+    $('csResS').textContent = 'Corrigé (×' + fmt(k, 3) + '). Hauteur du téléphone retenue : ' + fmt(S.h) + ' m. ' + $('csResS').textContent;
+  }
+  function add() {
+    const r = S.room, pl = placed();
+    const scan = C.toScan([{ name: r.name, pts: pl.pts, ops: r.ops, ceil: r.ceil }], { scale_method: r.scaled ? 'tape' : 'phone-height', phone_height_m: S.h });
+    try {
+      if (pl.aligned) { // keep the coordinates as they are (the app would otherwise put the room beside the others)
+        const orig = window.addRooms; window.addRooms = R => orig(Object.assign({}, R, { proj: true }));
+        try { scanImport(scan); } finally { window.addRooms = orig; }
+      } else scanImport(scan);
+    } catch (e) { $('csResS').textContent = String(e && e.message || e); return; }
+    close(); if (typeof showPanel === 'function') showPanel('imp', 'impBtn', false);
+    const sr = scan.rooms[0];
+    setTimeout(() => toast('« ' + sr.name + ' » : ' + fmt(sr.area_m2, 1) + ' m² ajoutée' + (pl.aligned ? ', placée par la porte commune' : '') + '. Touchez « Scanner une pièce » pour la suivante.'), 1600);
+  }
+
+  window.CornerScanner = { open, close, _state: S, _onOri: onOri };
+})();
+
+document.getElementById('impCam').onclick=()=>CornerScanner.open();
 </script>
 </body></html>
