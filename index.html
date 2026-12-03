@@ -2208,7 +2208,7 @@ furniture();
  document.getElementById('pubNoteOk').onclick=()=>{n.hidden=true;try{localStorage.setItem(k,'1')}catch(e){}};
  document.getElementById('pubInfo').onclick=()=>{n.hidden=false};
  /* "Projet vide" > Importer : ouvre le choix d'un fichier de scan au lieu d'une vidéo */
- const em=document.getElementById('emImp');if(em)em.onclick=()=>{showPanel('imp','impBtn',true);projUi();impUi();window.CornerScanner&&CornerScanner.open()};
+ const em=document.getElementById('emImp');if(em)em.onclick=()=>{showPanel('imp','impBtn',true);projUi();impUi();window.LieuxNative?LieuxNative.scan():window.CornerScanner&&CornerScanner.open()};
 })();
 </script>
 <script id="lieuxScanSrc" type="text/plain">
@@ -2753,7 +2753,9 @@ LS.run = async function (file, name, progress = () => {}) {
   rec.convention = conv;
   if (errs[conv] > 0.05) warn.push('La profondeur LiDAR ne concorde qu’à ' + (errs[conv] * 100).toFixed(1) + ' cm entre les images : le trajet de la caméra est peut-être mauvais.');
   const T = rec.pos.map((_, i) => LS.T(rec, i));
-  const kf = LS.keyframesByPose(T);
+  // the Lieux iPhone app saves only key images (same rule, applied live): fewer than 20 per second means "use them all"
+  const dts = rec.t.slice(1).map((t, i) => t - rec.t[i]).filter(d => d > 0), fps = dts.length ? 1 / median(dts) : 60;
+  const kf = fps < 20 ? rec.t.map((_, i) => i) : LS.keyframesByPose(T);
   const cl = new LS.Cloud();
   for (let k = 0; k < kf.length; k++) {
     if (k % 5 === 0) progress(0.1 + 0.75 * k / kf.length, 'Assemblage 3D : image ' + (k + 1) + ' sur ' + kf.length + '…');
@@ -2800,23 +2802,43 @@ if (typeof window !== 'undefined') window.LieuxScan = LS;
  function stop(){if(W){W.terminate();W=null}ui(false)}
  $$('impZip').onclick=()=>$$('impZipF').click();
  $$('zipStop').onclick=()=>{stop();impShow('Calcul arrêté.',1)};
- $$('impZipF').onchange=e=>{const f=(e.target.files||[])[0];e.target.value='';if(!f)return;
+ function runZip(f,nom,pre){return new Promise((ok,ko)=>{
+  const url=URL.createObjectURL(new Blob([$$('lieuxScanSrc').textContent],{type:'text/javascript'}));
+  try{W=new Worker(url)}catch(err){URL.revokeObjectURL(url);return ko(new Error('Le calcul ne peut pas démarrer dans ce navigateur.'))}
+  W.onmessage=ev=>{const d=ev.data;
+   if(d.progress!=null){$$('zipBar').value=d.progress;$$('zipT').textContent=(pre||'')+(d.text||'');return}
+   URL.revokeObjectURL(url);W.terminate();W=null;
+   if(d.error)return ko(new Error(ERR[d.error]||('Le calcul a échoué ('+d.error+').')));ok(d.plan)};
+  W.onerror=()=>{URL.revokeObjectURL(url);if(W){W.terminate();W=null}ko(new Error('Le calcul a échoué (mémoire insuffisante ?). Essayez un enregistrement plus court.'))};
+  W.postMessage({file:f,name:nom})})}
+ const nb=()=>(typeof LIEU!=='undefined'&&LIEU.rooms?LIEU.rooms.length:0);
+ const fr=(v,k)=>v.toFixed(k).replace('.',',');
+ $$('impZipF').onchange=async e=>{const f=(e.target.files||[])[0];e.target.value='';if(!f)return;
   if(!/\.zip$/i.test(f.name)&&!/zip/.test(f.type))return impShow('Choisissez le fichier .zip de l’enregistrement (appui long dans Fichiers, puis « Compresser »).',1);
   if(typeof DecompressionStream==='undefined'||typeof Worker==='undefined')return impShow('Ce navigateur est trop ancien pour calculer le plan. Mettez à jour l’iPhone (iOS 16.4 ou plus récent).',1);
   stop();impShow('');ui(true);$$('zipBar').value=0;$$('zipT').textContent='Préparation…';
-  const url=URL.createObjectURL(new Blob([$$('lieuxScanSrc').textContent],{type:'text/javascript'}));
-  try{W=new Worker(url)}catch(err){URL.revokeObjectURL(url);ui(false);return impShow('Le calcul ne peut pas démarrer dans ce navigateur.',1)}
-  const nom='Pièce '+((typeof LIEU!=='undefined'&&LIEU.rooms?LIEU.rooms.length:0)+1);
-  W.onmessage=ev=>{const d=ev.data;
-   if(d.progress!=null){$$('zipBar').value=d.progress;$$('zipT').textContent=d.text||'';return}
-   URL.revokeObjectURL(url);W.terminate();W=null;ui(false);
-   if(d.error)return impShow(ERR[d.error]||('Le calcul a échoué ('+d.error+').'),1);
-   try{const r=d.plan.rooms[0];scanImport(d.plan);showPanel('imp','impBtn',false);
-    const w=(d.plan.source.warnings||[]).filter(x=>!/plafond/.test(x));
-    setTimeout(()=>toast('« '+r.name+' » : '+r.area_m2.toFixed(1).replace('.',',')+' m², plafond '+(r.ceiling_measured?r.ceiling_h.toFixed(2).replace('.',',')+' m':'non filmé (2,50 m par défaut)')+', calculé en '+String(d.plan.source.runtime_s).replace('.',',')+' s.'+(w.length?' '+w.join(' '):'')),1600)}
-   catch(err){impShow(String(err&&err.message||err),1)}};
-  W.onerror=()=>{URL.revokeObjectURL(url);stop();impShow('Le calcul a échoué (mémoire insuffisante ?). Essayez un enregistrement plus court.',1)};
-  W.postMessage({file:f,name:nom})};
+  let plan;try{plan=await runZip(f,'Pièce '+(nb()+1))}catch(err){ui(false);return impShow(err.message,1)}
+  ui(false);
+  try{const r=plan.rooms[0];scanImport(plan);showPanel('imp','impBtn',false);
+   const w=(plan.source.warnings||[]).filter(x=>!/plafond/.test(x));
+   setTimeout(()=>toast('« '+r.name+' » : '+fr(r.area_m2,1)+' m², plafond '+(r.ceiling_measured?fr(r.ceiling_h,2)+' m':'non filmé (2,50 m par défaut)')+', calculé en '+String(plan.source.runtime_s).replace('.',',')+' s.'+(w.length?' '+w.join(' '):'')),1600)}
+  catch(err){impShow(String(err&&err.message||err),1)}};
+ /* the Lieux iPhone app hands over its LiDAR recordings (one per room, same 3D space): one plan, rooms kept in place */
+ window.lieuxImportRecordings=async files=>{
+  showPanel('imp','impBtn',true);stop();impShow('');ui(true);$$('zipBar').value=0;$$('zipT').textContent='Préparation…';
+  const rooms=[],warn=[],fails=[];let src=null;const n0=nb();
+  for(let i=0;i<files.length;i++){
+   try{const p=await runZip(files[i],'Pièce '+(n0+rooms.length+1),files.length>1?'Pièce '+(i+1)+' sur '+files.length+' : ':'');
+    const r=p.rooms[0];r.id='r'+(rooms.length+1);(r.openings||[]).forEach((o,k)=>o.id=r.id+'o'+(k+1));rooms.push(r);src=src||p.source;
+    (p.source.warnings||[]).forEach(x=>warn.push((files.length>1?'Pièce '+(i+1)+' : ':'')+x))}
+   catch(err){fails.push('Pièce '+(i+1)+' : '+err.message)}}
+  ui(false);
+  if(!rooms.length)return impShow(fails.join(' '),1);
+  try{scanImport({format:'lieux-scan/1',source:Object.assign({},src,{capture:'lieux-app-lidar',warnings:warn}),rooms,objects:[],mesh:null});
+   if(fails.length)impShow(fails.join(' '),1);else showPanel('imp','impBtn',false);
+   const tot=rooms.reduce((s,r)=>s+r.area_m2,0);
+   setTimeout(()=>toast(rooms.length+(rooms.length>1?' pièces ajoutées':' pièce ajoutée')+' : '+fr(tot,1)+' m² au total.'+(warn.length?' '+warn.filter(x=>!/plafond/.test(x)).join(' '):'')),1600)}
+  catch(err){impShow(String(err&&err.message||err),1)}};
 })();
 </script>
 <script>
@@ -3307,6 +3329,7 @@ if (typeof module !== 'undefined') module.exports = CR;
   window.CornerScanner = { open, close, _state: S, _onOri: onOri };
 })();
 
-document.getElementById('impCam').onclick=()=>CornerScanner.open();
+document.getElementById('impCam').onclick=()=>window.LieuxNative?LieuxNative.scan():CornerScanner.open();
+if(window.LieuxNative){for(const id of ['impCam','emImp']){const b=document.getElementById(id);if(b)b.textContent='📡 Scanner une pièce (LiDAR)'}}
 </script>
 </body></html>
