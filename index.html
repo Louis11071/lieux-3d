@@ -110,12 +110,12 @@ body.touring #imp,body.touring #proj,body.touring #empty{display:none!important}
 <div class="box" id="toast" hidden role="status"></div>
 <div class="box" id="pad"><button data-k="KeyW" aria-label="Avancer">▲</button><button data-k="KeyA" aria-label="Gauche">◀</button><button data-k="KeyS" aria-label="Reculer">▼</button><button data-k="KeyD" aria-label="Droite">▶</button></div>
 <div class="box" id="imp" hidden role="dialog" aria-label="Importer une pièce"><div class="sh"><h2>Importer une pièce</h2><button id="impX" aria-label="Fermer">✕</button></div>
-<div class="tb"><small>Scannez la pièce avec l’app gratuite <b>Stray Scanner</b> sur un iPhone Pro (avec LiDAR), puis importez le scan : il s’ajoute à « <span id="impP"></span> ». Aujourd’hui : fichier de scan <b>.json</b>. Bientôt : l’enregistrement Stray Scanner directement, calculé dans votre téléphone.</small>
+<div class="tb"><small><b>1.</b> Filmez la pièce avec l’app gratuite <b>Stray Scanner</b> sur un iPhone Pro (avec LiDAR) : marchez lentement, montrez chaque mur, chaque coin et la porte, et levez le téléphone vers le plafond. <b>2.</b> Dans l’app <b>Fichiers</b>, ouvrez le dossier de Stray Scanner, appui long sur l’enregistrement, puis « Compresser ». <b>3.</b> Importez le fichier <b>.zip</b> ici. Le plan est calculé dans votre appareil, rien n’est envoyé, et la pièce s’ajoute à « <span id="impP"></span> ».</small>
 <button id="impPick" class="wide pri big">Importer une vidéo</button><input type="file" id="impIn" accept="video/*,.mp4,.mov,.m4v,.webm" hidden>
 <div id="scan" hidden><div class="sv"><video id="scanV" muted playsinline preload="auto"></video><i></i></div><div id="scanBar"></div><small id="scanT"></small></div><small id="impF"></small>
 <div id="impHintW"><label for="impHint" class="lbl">Une mesure connue (facultatif, avant d’importer)</label><input id="impHint" maxlength="200" autocomplete="off" placeholder="ex. le mur de la fenêtre fait 4,20 m">
 <label class="r"><span>Images envoyées à Claude</span><output id="impNo">16</output><input type="range" id="impN" min="6" max="20" step="1" value="16"></label></div>
-<button id="impGo" class="wide" hidden>Relancer le scan</button><button id="impScan" class="wide pri big">Importer un scan (fichier .json)</button><input type="file" id="impScanF" accept=".json,application/json" hidden><button id="pubInfo" type="button">🔒 Vos scans restent sur cet appareil. En savoir plus</button><button id="impStop" class="wide" hidden>Arrêter</button>
+<button id="impGo" class="wide" hidden>Relancer le scan</button><button id="impZip" class="wide pri big">Importer un enregistrement Stray Scanner (.zip)</button><input type="file" id="impZipF" accept=".zip,application/zip,application/x-zip-compressed" hidden><div id="zipRun" hidden><progress id="zipBar" max="1" value="0"></progress><small id="zipT"></small><button id="zipStop" class="wide">Arrêter</button></div><button id="impScan" class="wide">Importer un scan déjà calculé (.json)</button><input type="file" id="impScanF" accept=".json,application/json" hidden><button id="pubInfo" type="button">🔒 Vos scans restent sur cet appareil. En savoir plus</button><button id="impStop" class="wide" hidden>Arrêter</button>
 <p id="impSt" role="status" hidden></p><div id="impFilm"></div><div id="impSeg" hidden><b>Les pièces de la vidéo</b><small>Vérifiez le découpage proposé : touchez une image pour commencer une nouvelle pièce à cet endroit, ou une image marquée ✂ pour retirer la coupure. Les passages qui reviennent dans une pièce déjà filmée sont repérés (↺) et portent le même nom. Nommez chaque pièce : un même nom regroupe les passages dans la même pièce, et le nom d’une pièce déjà dans le projet la raccorde.</small><div id="impSegL"></div><div class="row"><button id="impSegGo" class="pri">Reconstruire</button><button id="impSeg1">Une seule pièce</button></div><datalist id="impNoms"><option value="Entrée"><option value="Couloir"><option value="Séjour"><option value="Salon"><option value="Cuisine"><option value="Salle à manger"><option value="Chambre"><option value="Chambre 2"><option value="Bureau"><option value="Salle de bain"><option value="Salle d’eau"><option value="WC"><option value="Buanderie"><option value="Dressing"><option value="Palier"><option value="Cellier"><option value="Garage"></datalist></div>
 <div id="impRes" hidden><canvas id="impC" aria-label="Plan estimé"></canvas><button id="impPlan" class="wide">Voir et corriger le plan</button><b id="impRN"></b><small id="impRS"></small><ul id="impML" aria-label="Pièces trouvées"></ul><div class="row"><button id="impAdd" class="pri">Ajouter au projet</button><button id="impNo2">Ignorer</button></div></div>
 <h3>Ou une pièce vide</h3><div class="row dims"><label>Longueur<input id="eL" type="number" min="1" max="30" step=".1" value="5"></label><label>Largeur<input id="eW" type="number" min="1" max="30" step=".1" value="4"></label><label>Hauteur<input id="eH" type="number" min="1.8" max="6" step=".05" value="2.5"></label></div>
@@ -143,6 +143,7 @@ window.claude={use:async n=>n==='downloads'?{save:async({filename,data})=>{
  box-shadow:0 8px 30px rgba(0,0,0,.25);font:15px/1.45 system-ui,-apple-system,sans-serif;max-height:85vh;overflow:auto}
 #pubNote h2{margin:0 0 8px;font-size:18px}#pubNote p{margin:0 0 10px}#pubNote small{color:#6b625a;display:block;margin-bottom:12px}
 #pubNote button{width:100%;min-height:46px;border:0;border-radius:10px;background:#2a2622;color:#fff;font:600 16px system-ui,sans-serif}
+#zipRun{margin:8px 0}#zipRun progress{width:100%;height:10px}#zipRun small{display:block;margin:4px 0 6px}
 #pubInfo{background:none;border:0;padding:6px 0;color:#6b625a;text-decoration:underline;font:inherit;font-size:13px;cursor:pointer;text-align:left}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -2207,7 +2208,615 @@ furniture();
  document.getElementById('pubNoteOk').onclick=()=>{n.hidden=true;try{localStorage.setItem(k,'1')}catch(e){}};
  document.getElementById('pubInfo').onclick=()=>{n.hidden=false};
  /* "Projet vide" > Importer : ouvre le choix d'un fichier de scan au lieu d'une vidéo */
- const em=document.getElementById('emImp');if(em)em.onclick=()=>{showPanel('imp','impBtn',true);projUi();impUi();document.getElementById('impScanF').click()};
+ const em=document.getElementById('emImp');if(em)em.onclick=()=>{showPanel('imp','impBtn',true);projUi();impUi();document.getElementById('impZipF').click()};
+})();
+</script>
+<script id="lieuxScanSrc" type="text/plain">
+/* Lieux en 3D: turn a Stray Scanner recording (.zip) into a lieux-scan/1 plan, inside the browser.
+   JavaScript port of casa/scan/pipeline/light.py + layout.outline (same steps, same numbers).
+   Runs in a Web Worker: postMessage({file}) -> messages {progress, text} ... then {plan, info} or {error}.
+   Nothing leaves the device. Needs DecompressionStream (Safari 16.4+, Chrome 80+, Firefox 113+). */
+'use strict';
+const LS = {};
+
+/* ---------- zip (central directory, read entry by entry from the File) ---------- */
+LS.openZip = async function (file) {
+  const tailLen = Math.min(file.size, 65557);
+  const tail = new DataView(await file.slice(file.size - tailLen).arrayBuffer());
+  let eo = -1;
+  for (let i = tailLen - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { eo = i; break; }
+  if (eo < 0) throw new Error('not_zip');
+  let n = tail.getUint16(eo + 10, true), cdSize = tail.getUint32(eo + 12, true), cdOff = tail.getUint32(eo + 16, true);
+  if (n === 0xffff || cdOff === 0xffffffff) { // zip64
+    const lo = eo - 20;
+    if (lo < 0 || tail.getUint32(lo, true) !== 0x07064b50) throw new Error('zip64');
+    const z64 = Number(tail.getBigUint64(lo + 8, true));
+    const r = new DataView(await file.slice(z64, z64 + 56).arrayBuffer());
+    n = Number(r.getBigUint64(32, true)); cdSize = Number(r.getBigUint64(40, true)); cdOff = Number(r.getBigUint64(48, true));
+  }
+  const cd = new DataView(await file.slice(cdOff, cdOff + cdSize).arrayBuffer());
+  const dec = new TextDecoder();
+  const entries = new Map();
+  let p = 0;
+  for (let k = 0; k < n; k++) {
+    if (cd.getUint32(p, true) !== 0x02014b50) throw new Error('bad_zip');
+    const method = cd.getUint16(p + 10, true);
+    let csize = cd.getUint32(p + 20, true), usize = cd.getUint32(p + 24, true);
+    const nl = cd.getUint16(p + 28, true), xl = cd.getUint16(p + 30, true), cl = cd.getUint16(p + 32, true);
+    let off = cd.getUint32(p + 42, true);
+    const name = dec.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nl));
+    let x = p + 46 + nl; const xe = x + xl;
+    while (x + 4 <= xe) { // zip64 extra field
+      const id = cd.getUint16(x, true), sz = cd.getUint16(x + 2, true);
+      if (id === 1) {
+        let q = x + 4;
+        if (usize === 0xffffffff) { usize = Number(cd.getBigUint64(q, true)); q += 8; }
+        if (csize === 0xffffffff) { csize = Number(cd.getBigUint64(q, true)); q += 8; }
+        if (off === 0xffffffff) { off = Number(cd.getBigUint64(q, true)); }
+      }
+      x += 4 + sz;
+    }
+    if (!name.startsWith('__MACOSX/') && !name.endsWith('/')) entries.set(name, { name, method, csize, usize, off });
+    p += 46 + nl + xl + cl;
+  }
+  async function read(e) {
+    const h = new DataView(await file.slice(e.off, e.off + 30).arrayBuffer());
+    if (h.getUint32(0, true) !== 0x04034b50) throw new Error('bad_zip');
+    const start = e.off + 30 + h.getUint16(26, true) + h.getUint16(28, true);
+    const blob = file.slice(start, start + e.csize);
+    if (e.method === 0) return new Uint8Array(await blob.arrayBuffer());
+    if (e.method !== 8) throw new Error('zip_method');
+    return LS.inflate(blob, 'deflate-raw');
+  }
+  return { entries, read };
+};
+LS.inflate = async function (data, fmt) {
+  const s = (data instanceof Blob ? data : new Blob([data])).stream().pipeThrough(new DecompressionStream(fmt));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+};
+
+/* ---------- PNG (greyscale 8 or 16 bit, what Stray Scanner writes) ---------- */
+LS.decodePNG = async function (bytes) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (v.getUint32(0) !== 0x89504e47) throw new Error('not_png');
+  let p = 8, W = 0, H = 0, depth = 0, ctype = 0, inter = 0; const idat = [];
+  while (p < bytes.length) {
+    const len = v.getUint32(p), type = String.fromCharCode(bytes[p + 4], bytes[p + 5], bytes[p + 6], bytes[p + 7]);
+    if (type === 'IHDR') { W = v.getUint32(p + 8); H = v.getUint32(p + 12); depth = bytes[p + 16]; ctype = bytes[p + 17]; inter = bytes[p + 20]; }
+    else if (type === 'IDAT') idat.push(bytes.subarray(p + 8, p + 8 + len));
+    else if (type === 'IEND') break;
+    p += 12 + len;
+  }
+  if (ctype !== 0 || inter !== 0 || (depth !== 8 && depth !== 16)) throw new Error('png_format');
+  const raw = await LS.inflate(new Blob(idat), 'deflate');
+  const bpp = depth / 8, stride = W * bpp;
+  const out = new Uint8Array(H * stride);
+  for (let y = 0; y < H; y++) {
+    const f = raw[y * (stride + 1)], src = y * (stride + 1) + 1, dst = y * stride, up = dst - stride;
+    for (let i = 0; i < stride; i++) {
+      const x = raw[src + i], a = i >= bpp ? out[dst + i - bpp] : 0, b = y ? out[up + i] : 0, c = (y && i >= bpp) ? out[up + i - bpp] : 0;
+      let r;
+      if (f === 0) r = x; else if (f === 1) r = x + a; else if (f === 2) r = x + b; else if (f === 3) r = x + ((a + b) >> 1);
+      else { const pp = a + b - c, pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c); r = x + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c); }
+      out[dst + i] = r & 255;
+    }
+  }
+  const px = new Float32Array(W * H);
+  if (depth === 16) for (let i = 0; i < W * H; i++) px[i] = (out[2 * i] << 8) | out[2 * i + 1];
+  else for (let i = 0; i < W * H; i++) px[i] = out[i];
+  return { W, H, px };
+};
+
+/* ---------- small maths ---------- */
+const M_YUP = [[1, 0, 0], [0, 0, -1], [0, 1, 0]];
+function quatMat(x, y, z, w) {
+  const n = Math.hypot(x, y, z, w); x /= n; y /= n; z /= n; w /= n;
+  return [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+    [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+    [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]];
+}
+function mm(A, B) { const C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[i][j] = A[i][0] * B[0][j] + A[i][1] * B[1][j] + A[i][2] * B[2][j]; return C; }
+function mv(A, v) { return [A[0][0] * v[0] + A[0][1] * v[1] + A[0][2] * v[2], A[1][0] * v[0] + A[1][1] * v[1] + A[1][2] * v[2], A[2][0] * v[0] + A[2][1] * v[1] + A[2][2] * v[2]]; }
+/* camera-to-world {R, t}: contract world (z up), OpenCV camera axes */
+LS.pose = function (pos, q, conv) {
+  let R = quatMat(q[0], q[1], q[2], q[3]);
+  if (conv === 'arkit') R = R.map(r => [r[0], -r[1], -r[2]]);
+  return { R: mm(M_YUP, R), t: mv(M_YUP, pos) };
+};
+function inv(T) { const Rt = [[T.R[0][0], T.R[1][0], T.R[2][0]], [T.R[0][1], T.R[1][1], T.R[2][1]], [T.R[0][2], T.R[1][2], T.R[2][2]]]; const t = mv(Rt, T.t); return { R: Rt, t: [-t[0], -t[1], -t[2]] }; }
+function compose(A, B) { const t = mv(A.R, B.t); return { R: mm(A.R, B.R), t: [t[0] + A.t[0], t[1] + A.t[1], t[2] + A.t[2]] }; }
+function rotDeg(Ra, Rb) { let tr = 0; for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) tr += Ra[k][i] * Rb[k][i]; return Math.acos(Math.max(-1, Math.min(1, (tr - 1) / 2))) * 180 / Math.PI; }
+function dist3(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
+function median(a) { if (!a.length) return NaN; const s = Float64Array.from(a).sort(); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+function percentile(sorted, q) { const pos = (sorted.length - 1) * q / 100, lo = Math.floor(pos), hi = Math.ceil(pos); return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo); }
+
+/* ---------- the recording ---------- */
+const STD_RGB = [[1920, 1440], [3840, 2880], [1280, 960], [960, 720], [640, 480], [480, 360]];
+LS.rgbSizeFromK = function (cx, cy) {
+  const w = 2 * cx, h = 2 * cy;
+  let best = STD_RGB[0], bs = Infinity;
+  for (const s of STD_RGB) { const e = Math.abs(s[0] - w) / s[0] + Math.abs(s[1] - h) / s[1]; if (e < bs) { bs = e; best = s; } }
+  if (Math.abs(best[0] - w) / best[0] < 0.03 && Math.abs(best[1] - h) / best[1] < 0.03) return best;
+  return [Math.round(w), Math.round(h)];
+};
+LS.openRecording = async function (file) {
+  const z = await LS.openZip(file);
+  let odo = null;
+  for (const n of z.entries.keys()) if (/(^|\/)odometry\.csv$/.test(n) && (!odo || n.length < odo.length)) odo = n;
+  if (!odo) throw new Error('no_odometry');
+  const base = odo.slice(0, odo.length - 'odometry.csv'.length);
+  const text = new TextDecoder().decode(await z.read(z.entries.get(odo)));
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  const head = lines[0].split(',').map(s => s.trim());
+  const col = k => head.indexOf(k);
+  const rows = lines.slice(1).map(l => l.split(',').map(s => s.trim()));
+  const num = s => (s === '' || s == null ? NaN : +s);
+  const rec = { base, z, t: [], frame: [], pos: [], quat: [], K_rgb: [] };
+  let Kfix = null;
+  if (col('fx') < 0) {
+    const cm = z.entries.get(base + 'camera_matrix.csv');
+    if (!cm) throw new Error('no_intrinsics');
+    const M = new TextDecoder().decode(await z.read(cm)).trim().split(/\r?\n/).map(l => l.split(',').map(Number));
+    Kfix = [M[0][0], M[1][1], M[0][2], M[1][2]];
+  }
+  for (const r of rows) {
+    rec.t.push(num(r[col('timestamp')]));
+    rec.frame.push(String(Math.round(num(r[col('frame')]))).padStart(6, '0'));
+    rec.pos.push([num(r[col('x')]), num(r[col('y')]), num(r[col('z')])]);
+    rec.quat.push([num(r[col('qx')]), num(r[col('qy')]), num(r[col('qz')]), num(r[col('qw')])]);
+    rec.K_rgb.push(Kfix || [num(r[col('fx')]), num(r[col('fy')]), num(r[col('cx')]), num(r[col('cy')])]);
+  }
+  if (rec.t.length < 30) throw new Error('too_short');
+  const d0 = await LS.depth(rec, 0, 0);
+  rec.depthSize = [d0.W, d0.H];
+  rec.rgbSize = LS.rgbSizeFromK(rec.K_rgb[0][2], rec.K_rgb[0][3]);
+  const sx = d0.W / rec.rgbSize[0], sy = d0.H / rec.rgbSize[1];
+  rec.K_depth = rec.K_rgb.map(k => [k[0] * sx, k[1] * sy, k[2] * sx, k[3] * sy]);
+  rec.convention = 'arkit';
+  return rec;
+};
+LS.depth = async function (rec, i, minConf) {
+  const e = rec.z.entries.get(rec.base + 'depth/' + rec.frame[i] + '.png');
+  if (!e) throw new Error('no_depth');
+  const d = await LS.decodePNG(await rec.z.read(e));
+  for (let k = 0; k < d.px.length; k++) d.px[k] /= 1000;
+  if (minConf) {
+    const ce = rec.z.entries.get(rec.base + 'confidence/' + rec.frame[i] + '.png');
+    if (ce) { const c = await LS.decodePNG(await rec.z.read(ce)); for (let k = 0; k < d.px.length; k++) if (c.px[k] < minConf) d.px[k] = 0; }
+  }
+  return d;
+};
+LS.T = (rec, i, conv) => LS.pose(rec.pos[i], rec.quat[i], conv || rec.convention);
+
+/* median |predicted - measured| depth when frame i's depth is moved into frame j (step 4) */
+function depthConsistency(di, dj, K, Ti, Tj, step = 4, maxErr = 0.5) {
+  const [fx, fy, cx, cy] = K, W = di.W, H = di.H, T = compose(inv(Tj), Ti), errs = [];
+  let inside = 0;
+  for (let v = 0; v < H; v += step) for (let u = 0; u < W; u += step) {
+    const z = di.px[v * W + u]; if (!(z > 0)) continue;
+    const p = [(u - cx) / fx * z, (v - cy) / fy * z, z];
+    const q = mv(T.R, p); q[0] += T.t[0]; q[1] += T.t[1]; q[2] += T.t[2];
+    if (!(q[2] > 0.1)) continue;
+    const uu = Math.round(q[0] / q[2] * fx + cx), vv = Math.round(q[1] / q[2] * fy + cy);
+    if (uu < 0 || uu >= W || vv < 0 || vv >= H) continue;
+    inside++;
+    const m = dj.px[vv * W + uu]; if (!(m > 0)) continue;
+    errs.push(Math.min(Math.abs(q[2] - m), maxErr));
+  }
+  if (inside < 50 || errs.length < 50) return [Infinity, errs.length];
+  return [median(errs), errs.length];
+}
+LS.detectConvention = async function (rec, nPairs = 24) {
+  const n = rec.t.length, idx = [];
+  for (let k = 1; k <= nPairs; k++) idx.push(Math.trunc(k * (n - 1) / (nPairs + 1)));
+  const cache = new Map(), dep = async i => { if (!cache.has(i)) cache.set(i, await LS.depth(rec, i, 2)); return cache.get(i); };
+  const res = {};
+  for (const conv of ['arkit', 'opencv']) {
+    const errs = [];
+    for (const i of idx) {
+      const Ti = LS.T(rec, i, conv);
+      for (let j = i + 5; j < Math.min(n, i + 60); j += 5) {
+        const Tj = LS.T(rec, j, conv);
+        if (dist3(Ti.t, Tj.t) > 0.12 || rotDeg(Ti.R, Tj.R) > 8) {
+          const [e, m] = depthConsistency(await dep(i), await dep(j), rec.K_depth[i], Ti, Tj);
+          if (m >= 200) errs.push(e);
+          break;
+        }
+      }
+    }
+    res[conv] = errs.length ? median(errs) : Infinity;
+  }
+  return [res.arkit <= res.opencv ? 'arkit' : 'opencv', res];
+};
+LS.keyframesByPose = function (T, tThr = 0.15, rThr = 10, maxGap = 45) {
+  const kf = [0]; let k = 0;
+  for (let j = 1; j < T.length; j++) {
+    const d = dist3(T[j].t, T[k].t) / tThr + rotDeg(T[k].R, T[j].R) / rThr;
+    if (d >= 0.8 || j - k >= maxGap) { kf.push(j); k = j; }
+  }
+  return kf;
+};
+
+/* ---------- point cloud merged in 3 cm cubes ---------- */
+LS.Cloud = class {
+  constructor(voxel = 0.03) { this.v = voxel; this.map = new Map(); this.raw = 0; }
+  addFrame(d, K, T, step = 2) {
+    const [fx, fy, cx, cy] = K, W = d.W, H = d.H, z = d.px, R = T.R, t = T.t, iv = 1 / this.v;
+    for (let v = 0; v < H - step; v += step) for (let u = 0; u < W - step; u += step) {
+      const za = z[v * W + u], zb = z[v * W + u + step], zc = z[(v + step) * W + u];
+      if (!(za > 0 && zb > 0 && zc > 0) || Math.abs(za - zb) >= 0.05 * za || Math.abs(za - zc) >= 0.05 * za) continue;
+      const ax = (u - cx) / fx * za, ay = (v - cy) / fy * za;
+      const bx = (u + step - cx) / fx * zb - ax, by = (v - cy) / fy * zb - ay, bz = zb - za;
+      const cx_ = (u - cx) / fx * zc - ax, cy_ = (v + step - cy) / fy * zc - ay, cz = zc - za;
+      let nx = by * cz - bz * cy_, ny = bz * cx_ - bx * cz, nz = bx * cy_ - by * cx_;
+      const nl = Math.hypot(nx, ny, nz) + 1e-12; nx /= nl; ny /= nl; nz /= nl;
+      if (nx * ax + ny * ay + nz * za > 0) { nx = -nx; ny = -ny; nz = -nz; }
+      const px = R[0][0] * ax + R[0][1] * ay + R[0][2] * za + t[0], py = R[1][0] * ax + R[1][1] * ay + R[1][2] * za + t[1], pz = R[2][0] * ax + R[2][1] * ay + R[2][2] * za + t[2];
+      const wx = R[0][0] * nx + R[0][1] * ny + R[0][2] * nz, wy = R[1][0] * nx + R[1][1] * ny + R[1][2] * nz, wz = R[2][0] * nx + R[2][1] * ny + R[2][2] * nz;
+      const key = ((Math.floor(px * iv) + 32768) * 65536 + (Math.floor(py * iv) + 32768)) * 65536 + (Math.floor(pz * iv) + 32768);
+      let a = this.map.get(key);
+      if (!a) { a = new Float64Array(7); this.map.set(key, a); }
+      a[0] += px; a[1] += py; a[2] += pz; a[3] += wx; a[4] += wy; a[5] += wz; a[6]++;
+      this.raw++;
+    }
+  }
+  arrays(minHits = 3) {
+    let n = 0; for (const a of this.map.values()) if (a[6] >= minHits) n++;
+    const P = new Float64Array(3 * n), N = new Float64Array(3 * n); let i = 0;
+    for (const a of this.map.values()) {
+      if (a[6] < minHits) continue;
+      P[3 * i] = a[0] / a[6]; P[3 * i + 1] = a[1] / a[6]; P[3 * i + 2] = a[2] / a[6];
+      const l = Math.hypot(a[3], a[4], a[5]) + 1e-12;
+      N[3 * i] = a[3] / l; N[3 * i + 1] = a[4] / l; N[3 * i + 2] = a[5] / l; i++;
+    }
+    return { P, N, n };
+  }
+};
+
+LS.floorAndCeiling = function (z, binM = 0.02, minRoomH = 1.8) {
+  if (z.length < 100) return [null, null];
+  const s = Float64Array.from(z).sort(), lo = percentile(s, 0.5), hi = percentile(s, 99.5);
+  const nb = Math.max(1, Math.trunc((hi - lo) / binM)), w = (hi - lo) / nb, hist = new Int32Array(nb);
+  for (const v of z) { if (v < lo || v > hi) continue; let b = Math.floor((v - lo) / w); if (b >= nb) b = nb - 1; hist[b]++; }
+  const edge = k => lo + k * w, centre = k => lo + (k + 0.5) * w;
+  let mx = 0; for (const h of hist) mx = Math.max(mx, h);
+  let f = 0; while (hist[f] < 0.1 * mx) f++;
+  const floor = centre(f);
+  const up = []; for (let k = 0; k < nb; k++) if (edge(k) > floor + minRoomH) up.push(k);
+  let umx = 0; for (const k of up) umx = Math.max(umx, hist[k]);
+  if (!up.length || umx < 50) return [floor, null];
+  let top = -1; for (const k of up) if (hist[k] >= 0.1 * umx) top = k;
+  return [floor, centre(top)];
+};
+
+/* ---------- raster helpers (same behaviour as the OpenCV calls in layout.py) ---------- */
+class Grid { constructor(w, h, T = Uint8Array) { this.w = w; this.h = h; this.d = new T(w * h); } }
+function morph(src, kw, kh, isDilate) { // rectangular kernel kw x kh, anchor at (kw>>1, kh>>1), OpenCV border semantics
+  const { w, h } = src, ax = kw >> 1, ay = kh >> 1, out = new Grid(w, h), tmp = new Uint8Array(w * h), s = src.d;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let r = isDilate ? 0 : 1;
+    for (let i = 0; i < kw; i++) { const xx = x + i - ax; if (xx < 0 || xx >= w) continue; const v = s[y * w + xx] ? 1 : 0; if (isDilate ? v : !v) { r = isDilate ? 1 : 0; break; } }
+    tmp[y * w + x] = r;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let r = isDilate ? 0 : 1;
+    for (let j = 0; j < kh; j++) { const yy = y + j - ay; if (yy < 0 || yy >= h) continue; const v = tmp[yy * w + x]; if (isDilate ? v : !v) { r = isDilate ? 1 : 0; break; } }
+    out.d[y * w + x] = r;
+  }
+  return out;
+}
+const dilate = (g, kw, kh) => morph(g, kw, kh, true), erode = (g, kw, kh) => morph(g, kw, kh, false);
+const opening = (g, kw, kh) => dilate(erode(g, kw, kh), kw, kh), closing = (g, kw, kh) => erode(dilate(g, kw, kh), kw, kh);
+function or(...gs) { const o = new Grid(gs[0].w, gs[0].h); for (const g of gs) for (let i = 0; i < o.d.length; i++) if (g.d[i]) o.d[i] = 1; return o; }
+function edt(feature) { // exact Euclidean distance (in cells) to the nearest set cell
+  const { w, h } = feature, INF = 1e20, f = new Float64Array(Math.max(w, h)), d = new Float64Array(w * h);
+  const z = new Float64Array(Math.max(w, h) + 1), vv = new Int32Array(Math.max(w, h)), dd = new Float64Array(Math.max(w, h));
+  function dt1(n) {
+    let k = 0; vv[0] = 0; z[0] = -INF; z[1] = INF;
+    for (let q = 1; q < n; q++) {
+      let s = ((f[q] + q * q) - (f[vv[k]] + vv[k] * vv[k])) / (2 * q - 2 * vv[k]);
+      while (s <= z[k]) { k--; s = ((f[q] + q * q) - (f[vv[k]] + vv[k] * vv[k])) / (2 * q - 2 * vv[k]); }
+      k++; vv[k] = q; z[k] = s; z[k + 1] = INF;
+    }
+    k = 0; for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; dd[q] = (q - vv[k]) * (q - vv[k]) + f[vv[k]]; }
+  }
+  for (let x = 0; x < w; x++) { for (let y = 0; y < h; y++) f[y] = feature.d[y * w + x] ? 0 : INF; dt1(h); for (let y = 0; y < h; y++) d[y * w + x] = dd[y]; }
+  for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) f[x] = d[y * w + x]; dt1(w); for (let x = 0; x < w; x++) d[y * w + x] = Math.sqrt(dd[x]); }
+  return d;
+}
+function line(g, x0, y0, x1, y1) { // 8-connected, like cv2.line
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
+  for (;;) {
+    if (x0 >= 0 && x0 < g.w && y0 >= 0 && y0 < g.h) g.d[y0 * g.w + x0] = 1;
+    if (x0 === x1 && y0 === y1) break;
+    const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; }
+  }
+}
+function flood(free, seeds, maxSteps) { // 4-connected breadth-first, at most maxSteps cells from a seed
+  const { w, h } = free, dist = new Int32Array(w * h).fill(-1), q = new Int32Array(w * h); let qh = 0, qt = 0;
+  for (let i = 0; i < w * h; i++) if (seeds.d[i] && free.d[i]) { dist[i] = 0; q[qt++] = i; }
+  while (qh < qt) {
+    const i = q[qh++], d = dist[i]; if (d >= maxSteps) continue;
+    const x = i % w, y = (i / w) | 0;
+    for (const j of [x + 1 < w ? i + 1 : -1, x > 0 ? i - 1 : -1, y + 1 < h ? i + w : -1, y > 0 ? i - w : -1])
+      if (j >= 0 && free.d[j] && dist[j] < 0) { dist[j] = d + 1; q[qt++] = j; }
+  }
+  const o = new Grid(w, h); for (let i = 0; i < w * h; i++) o.d[i] = dist[i] >= 0 ? 1 : 0; return o;
+}
+function fillHoles(g) { // cells not reachable from outside (4-connected) are inside
+  const w = g.w + 2, h = g.h + 2, out = new Uint8Array(w * h), q = new Int32Array(w * h); let qh = 0, qt = 0;
+  const at = (x, y) => (x <= 0 || y <= 0 || x >= w - 1 || y >= h - 1) ? 0 : g.d[(y - 1) * g.w + (x - 1)];
+  out[0] = 1; q[qt++] = 0;
+  while (qh < qt) {
+    const i = q[qh++], x = i % w, y = (i / w) | 0;
+    for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]])
+      if (a >= 0 && b >= 0 && a < w && b < h && !out[b * w + a] && !at(a, b)) { out[b * w + a] = 1; q[qt++] = b * w + a; }
+  }
+  const o = new Grid(g.w, g.h); for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) o.d[y * g.w + x] = out[(y + 1) * w + x + 1] ? 0 : 1; return o;
+}
+function largestContour(g) { // outer border (8-connected Moore tracing) of the component with the largest enclosed area
+  const { w, h } = g, lab = new Int32Array(w * h), q = new Int32Array(w * h); let best = null, bestA = -1, nl = 0;
+  const N8 = [[1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1], [1, 1]];
+  const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && g.d[y * w + x];
+  for (let s = 0; s < w * h; s++) {
+    if (!g.d[s] || lab[s]) continue;
+    nl++; let qh = 0, qt = 0; q[qt++] = s; lab[s] = nl;
+    while (qh < qt) { const i = q[qh++], x = i % w, y = (i / w) | 0; for (const [dx, dy] of N8) { const a = x + dx, b = y + dy; if (on(a, b) && !lab[b * w + a]) { lab[b * w + a] = nl; q[qt++] = b * w + a; } } }
+    const sx = s % w, sy = (s / w) | 0, pts = [[sx, sy]];
+    let cx = sx, cy = sy, dir = 4, first = true;
+    for (let guard = 0; guard < 4 * w * h; guard++) {
+      let found = false;
+      for (let k = 0; k < 8; k++) {
+        const d = (dir + 6 + k) % 8, a = cx + N8[d][0], b = cy + N8[d][1];
+        if (on(a, b)) { cx = a; cy = b; dir = d; found = true; break; }
+      }
+      if (!found) break;
+      if (cx === sx && cy === sy && !first) break;
+      if (cx === sx && cy === sy) break;
+      pts.push([cx, cy]); first = false;
+    }
+    let A = 0; for (let i = 0; i < pts.length; i++) { const p = pts[i], r = pts[(i + 1) % pts.length]; A += p[0] * r[1] - r[0] * p[1]; }
+    A = Math.abs(A) / 2;
+    if (A > bestA) { bestA = A; best = pts; }
+  }
+  return best;
+}
+function approxPolyClosed(pts, eps) { // Douglas-Peucker on a closed curve, split at two far-apart points
+  const n = pts.length; if (n < 3) return pts.slice();
+  const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+  let a = 0, b = 0;
+  for (let it = 0; it < 3; it++) { let m = -1; for (let i = 0; i < n; i++) { const d = d2(pts[a], pts[i]); if (d > m) { m = d; b = i; } } if (it < 2) [a, b] = [b, a]; }
+  if (a > b) [a, b] = [b, a];
+  function dp(i0, i1, out) { // points strictly between i0 and i1 (indices mod n, i1 > i0)
+    const p = pts[i0 % n], r = pts[i1 % n], L = Math.hypot(r[0] - p[0], r[1] - p[1]);
+    let m = -1, mi = -1;
+    for (let i = i0 + 1; i < i1; i++) {
+      const s = pts[i % n], d = L ? Math.abs((r[0] - p[0]) * (p[1] - s[1]) - (p[0] - s[0]) * (r[1] - p[1])) / L : Math.hypot(s[0] - p[0], s[1] - p[1]);
+      if (d > m) { m = d; mi = i; }
+    }
+    if (m > eps) { dp(i0, mi, out); out.push(pts[mi % n]); dp(mi, i1, out); }
+  }
+  const out = [pts[a]]; dp(a, b, out); out.push(pts[b]); dp(b, a + n, out);
+  return out;
+}
+
+function dominantAngle(nx, ny) {
+  const h = new Float64Array(180), a = new Float64Array(nx.length);
+  for (let i = 0; i < nx.length; i++) { let v = Math.atan2(ny[i], nx[i]) * 180 / Math.PI % 90; if (v < 0) v += 90; a[i] = v; let b = Math.floor(v * 2); if (b >= 180) b = 179; h[b]++; }
+  const ext = new Float64Array(190); for (let i = 0; i < 5; i++) { ext[i] = h[175 + i]; ext[185 + i] = h[i]; } for (let i = 0; i < 180; i++) ext[5 + i] = h[i];
+  let k = 0, best = -1;
+  for (let i = 0; i < 180; i++) { let s = 0; for (let j = -2; j <= 2; j++) s += ext[5 + i + j]; if (s / 5 > best) { best = s / 5; k = i; } }
+  const c = (k + 0.5) / 2, off = [];
+  for (const v of a) { let o = ((v - c + 45) % 90 + 90) % 90 - 45; if (Math.abs(o) < 3) off.push(o); }
+  return (c + median(off)) * Math.PI / 180;
+}
+
+/* ---------- floor outline: port of layout.outline ---------- */
+LS.outline = function (P, N, n, floorZ, cams, o = {}) {
+  const cell = o.cell || 0.05, band = [0.15, 2.0], reach = 2.5, bridge = 2.0, snapDeg = 12, smooth = 0.5, walked = 0.5, leakMax = 0.05;
+  const wx = [], wy = [], nxs = [], nys = [];
+  for (let i = 0; i < n; i++) {
+    const z = P[3 * i + 2];
+    if (z > floorZ + band[0] && z < floorZ + band[1] && Math.abs(N[3 * i + 2]) < 0.3) { wx.push(P[3 * i]); wy.push(P[3 * i + 1]); nxs.push(N[3 * i]); nys.push(N[3 * i + 1]); }
+  }
+  if (wx.length < 50) throw new Error('no_walls');
+  const phi = dominantAngle(nxs, nys), c = Math.cos(phi), s = Math.sin(phi);
+  const rot = (x, y) => [c * x + s * y, -s * x + c * y], unrot = (x, y) => [c * x - s * y, s * x + c * y];
+  const Wp = wx.map((x, i) => rot(x, wy[i])), C = cams.map(p => rot(p[0], p[1]));
+  let lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
+  for (const p of Wp.concat(C)) { lo = [Math.min(lo[0], p[0]), Math.min(lo[1], p[1])]; hi = [Math.max(hi[0], p[0]), Math.max(hi[1], p[1])]; }
+  lo = [lo[0] - reach - 1, lo[1] - reach - 1]; hi = [hi[0] + reach + 1, hi[1] + reach + 1];
+  const GW = Math.ceil((hi[0] - lo[0]) / cell) + 1, GH = Math.ceil((hi[1] - lo[1]) / cell) + 1;
+  const px = p => [Math.floor((p[0] - lo[0]) / cell), Math.floor((p[1] - lo[1]) / cell)];
+  const cnt = new Int32Array(GW * GH);
+  for (const p of Wp) { const [i, j] = px(p); if (i >= 0 && j >= 0 && i < GW && j < GH) cnt[j * GW + i]++; }
+  const wm = new Grid(GW, GH); for (let i = 0; i < cnt.length; i++) wm.d[i] = cnt[i] >= 2 ? 1 : 0;
+  const L = Math.max(3, Math.round(bridge / cell)), run = Math.max(3, Math.round(0.3 / cell));
+  const hw = opening(wm, run, 1), vw = opening(wm, 1, run);
+  const closed = dilate(or(wm, closing(hw, L, 1), closing(vw, 1, L)), 2, 2);
+  const traj = new Grid(GW, GH);
+  const pc = C.map(px);
+  for (let k = 0; k + 1 < pc.length; k++) line(traj, pc[k][0], pc[k][1], pc[k + 1][0], pc[k + 1][1]);
+  if (pc.length === 1) line(traj, pc[0][0], pc[0][1], pc[0][0], pc[0][1]);
+  const dtraj = edt(traj);
+  const near = new Grid(GW, GH); for (let i = 0; i < near.d.length; i++) near.d[i] = dtraj[i] * cell <= reach ? 1 : 0;
+  // floor actually seen: level points well below the nearest camera (nearest in plan)
+  const seen0 = new Grid(GW, GH);
+  for (let i = 0; i < n; i++) {
+    if (!(N[3 * i + 2] > 0.9)) continue;
+    const x = P[3 * i], y = P[3 * i + 1], z = P[3 * i + 2];
+    let bd = Infinity, bz = 0; for (const q of cams) { const d = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (d < bd) { bd = d; bz = q[2]; } }
+    if (z < bz - 0.9) { const [a, b] = px(rot(x, y)); if (a >= 0 && b >= 0 && a < GW && b < GH) seen0.d[b * GW + a] = 1; }
+  }
+  const seen = or(closing(seen0, 7, 7), traj); for (let i = 0; i < seen.d.length; i++) if (dtraj[i] * cell <= walked) seen.d[i] = 1;
+  const steps = Math.trunc(reach / cell) * 2;
+  const free1 = new Grid(GW, GH); for (let i = 0; i < free1.d.length; i++) free1.d[i] = !closed.d[i] && near.d[i] ? 1 : 0;
+  const whole = flood(free1, traj, steps), wd = dilate(whole, 3, 3);
+  let edgeN = 0, rimN = 0; for (let i = 0; i < wd.d.length; i++) if (wd.d[i]) { if (!whole.d[i]) rimN++; if (!near.d[i] && !closed.d[i]) edgeN++; }
+  const leak = edgeN / Math.max(1, rimN);
+  let inside;
+  if (leak < leakMax) inside = whole;
+  else { const free2 = new Grid(GW, GH); for (let i = 0; i < free2.d.length; i++) free2.d[i] = free1.d[i] && seen.d[i] ? 1 : 0; inside = flood(free2, traj, steps); }
+  inside = fillHoles(inside);
+  const k = Math.max(3, Math.round(smooth / cell));
+  inside = opening(closing(inside, k, k), k, k);
+  const cont = largestContour(inside);
+  if (!cont || cont.length < 4) throw new Error('no_room');
+  let poly = approxPolyClosed(cont, 0.10 / cell).map(p => [(p[0] + 0.5) * cell + lo[0], (p[1] + 0.5) * cell + lo[1]]);
+
+  // straighten (identical to layout.py)
+  const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  let edges = poly.map((a, i) => {
+    const b = poly[(i + 1) % poly.length]; let ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI % 180; if (ang < 0) ang += 180;
+    if (Math.min(ang, 180 - ang) < snapDeg) return ['h', (a[1] + b[1]) / 2, a, b];
+    if (Math.abs(ang - 90) < snapDeg) return ['v', (a[0] + b[0]) / 2, a, b];
+    return [null, null, a, b];
+  });
+  let merged = [];
+  for (const e of edges) {
+    const m = merged[merged.length - 1];
+    if (m && e[0] && m[0] === e[0] && Math.abs(m[1] - e[1]) < 0.12) { const la = len(m[2], m[3]), lb = len(e[2], e[3]); m[1] = (m[1] * la + e[1] * lb) / (la + lb); m[3] = e[3]; }
+    else merged.push(e.slice());
+  }
+  if (merged.length > 1 && merged[0][0] && merged[0][0] === merged[merged.length - 1][0] && Math.abs(merged[0][1] - merged[merged.length - 1][1]) < 0.12) { const last = merged.pop(); merged[0][2] = last[2]; }
+  let changed = true;
+  while (changed && merged.length > 4) {
+    changed = false;
+    for (let i = 0; i < merged.length; i++) {
+      const M = merged.length, p = merged[(i - 1 + M) % M], e = merged[i], q = merged[(i + 1) % M];
+      if (len(e[2], e[3]) < 0.5 && p[0] && p[0] === q[0] && Math.abs(p[1] - q[1]) < 0.35) {
+        const la = len(p[2], p[3]), lb = len(q[2], q[3]); p[1] = (p[1] * la + q[1] * lb) / (la + lb); p[3] = q[3];
+        for (const j of [...new Set([i, (i + 1) % M])].sort((x, y) => y - x)) merged.splice(j, 1);
+        changed = true; break;
+      }
+    }
+  }
+  for (const e of merged) {
+    if (!e[0]) continue;
+    const ax = e[0] === 'h' ? 1 : 0, lo_ = Math.min(e[2][1 - ax], e[3][1 - ax]), hi_ = Math.max(e[2][1 - ax], e[3][1 - ax]), sel = [];
+    for (const p of Wp) if (p[1 - ax] > lo_ + 0.1 && p[1 - ax] < hi_ - 0.1 && Math.abs(p[ax] - e[1]) < 0.2) sel.push(p[ax]);
+    if (sel.length >= 20) e[1] = median(sel);
+  }
+  const out = [];
+  for (let i = 0; i < merged.length; i++) {
+    const p = merged[(i - 1 + merged.length) % merged.length], q = merged[i];
+    if (p[0] === 'h' && q[0] === 'v') out.push([q[1], p[1]]);
+    else if (p[0] === 'v' && q[0] === 'h') out.push([p[1], q[1]]);
+    else out.push(q[2].slice());
+  }
+  const openings = [];
+  for (let i = 0; i < out.length; i++) {
+    const a = out[i], b = out[(i + 1) % out.length], Lw = len(a, b); if (Lw < 0.3) continue;
+    const u = [(b[0] - a[0]) / Lw, (b[1] - a[1]) / Lw], nrm = [-u[1], u[0]], nb = Math.ceil(Lw / 0.05), bins = new Uint8Array(nb);
+    for (const p of Wp) {
+      const rx = p[0] - a[0], ry = p[1] - a[1], al = rx * u[0] + ry * u[1], ac = rx * nrm[0] + ry * nrm[1];
+      if (Math.abs(ac) < 0.12 && al > -0.05 && al < Lw + 0.05) bins[Math.min(nb - 1, Math.max(0, Math.trunc(al / 0.05)))] = 1;
+    }
+    const bd = bins.map((v, j) => (v || (j > 0 && bins[j - 1]) || (j + 1 < nb && bins[j + 1])) ? 1 : 0);
+    let kk = 0;
+    while (kk < nb) {
+      if (bd[kk]) { kk++; continue; }
+      let j = kk; while (j < nb && !bd[j]) j++;
+      const w = (j - kk) * 0.05;
+      if (w >= 0.6) openings.push({ wall: i, offset: Math.round((kk + j) / 2 * 0.05 * 1000) / 1000, width: Math.round(Math.min(w, Lw) * 1000) / 1000, full: w > 0.9 * Lw });
+      kk = j;
+    }
+  }
+  return { poly: out.map(p => unrot(p[0], p[1])), openings, info: { main_direction_deg: Math.round(phi * 180 / Math.PI * 100) / 100, leak: Math.round(leak * 1000) / 1000, closed_room: leak < leakMax, cells: [GW, GH] } };
+};
+
+LS.makePlan = function (poly, ops, ceilH, name, source) {
+  poly = poly.map(p => p.slice());
+  const sa = p => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a; };
+  if (sa(poly) < 0) {
+    const n = poly.length, lens = poly.map((p, i) => Math.hypot(poly[(i + 1) % n][0] - p[0], poly[(i + 1) % n][1] - p[1]));
+    poly.reverse();
+    for (const o of ops) { o.wall = ((2 * n - 2 - o.wall) % n + n) % n; o.offset = Math.round((lens[((2 * n - 2 - o.wall) % n + n) % n] - o.offset) * 1000) / 1000; }
+  }
+  const h = ceilH || 2.5, area = Math.abs(sa(poly)) / 2, r3 = x => Math.round(x * 1000) / 1000;
+  const room = {
+    id: 'r1', name, level: 0, floor_z: 0, ceiling_h: r3(h), ceiling_measured: !!ceilH,
+    polygon: poly.map(p => [r3(p[0]), r3(p[1])]),
+    openings: ops.map((o, i) => ({ id: 'r1o' + (i + 1), type: 'opening', wall: o.wall, offset: o.offset, width: o.width, height: r3(o.full ? h : Math.min(2.1, h)), sill: 0, to_room: null, thickness: null })),
+    area_m2: r3(area), volume_m3: r3(area * h), confidence: null
+  };
+  return { format: 'lieux-scan/1', source, rooms: [room], objects: [], mesh: null };
+};
+
+/* ---------- whole run ---------- */
+LS.run = async function (file, name, progress = () => {}) {
+  const t0 = Date.now(), warn = [];
+  progress(0.02, 'Lecture du fichier…');
+  const rec = await LS.openRecording(file);
+  progress(0.05, 'Vérification des positions de la caméra…');
+  const [conv, errs] = await LS.detectConvention(rec);
+  rec.convention = conv;
+  if (errs[conv] > 0.05) warn.push('La profondeur LiDAR ne concorde qu’à ' + (errs[conv] * 100).toFixed(1) + ' cm entre les images : le trajet de la caméra est peut-être mauvais.');
+  const T = rec.pos.map((_, i) => LS.T(rec, i));
+  const kf = LS.keyframesByPose(T);
+  const cl = new LS.Cloud();
+  for (let k = 0; k < kf.length; k++) {
+    if (k % 5 === 0) progress(0.1 + 0.75 * k / kf.length, 'Assemblage 3D : image ' + (k + 1) + ' sur ' + kf.length + '…');
+    cl.addFrame(await LS.depth(rec, kf[k], 2), rec.K_depth[kf[k]], T[kf[k]]);
+  }
+  progress(0.87, 'Recherche du sol et du plafond…');
+  const { P, N, n } = cl.arrays();
+  const lz = []; const cz = Math.cos(12 * Math.PI / 180);
+  for (let i = 0; i < n; i++) if (Math.abs(N[3 * i + 2]) > cz) lz.push(P[3 * i + 2]);
+  const [floor, ceil] = LS.floorAndCeiling(lz);
+  if (floor == null) throw new Error('no_floor');
+  if (ceil == null) warn.push('Le plafond n’a pas été filmé : hauteur par défaut 2,50 m. Levez le téléphone vers le plafond dans chaque coin.');
+  progress(0.9, 'Tracé du plan…');
+  const cams = kf.map(k => T[k].t);
+  const o = LS.outline(P, N, n, floor, cams);
+  const plan = LS.makePlan(o.poly, o.openings, ceil == null ? null : ceil - floor, name, {
+    pipeline: 'light-v1-js', capture: 'stray-lidar', video: rec.base.replace(/\/$/, '') || file.name.replace(/\.zip$/i, ''),
+    duration_s: Math.round((rec.t[rec.t.length - 1] - rec.t[0]) * 100) / 100, frames_used: kf.length, scale_method: 'lidar',
+    runtime_s: Math.round((Date.now() - t0) / 100) / 10, created: new Date().toISOString().slice(0, 19), warnings: warn
+  });
+  progress(1, 'Terminé');
+  return { plan, info: { convention: conv, depth_agreement_m: errs, keyframes: kf.length, points_raw: cl.raw, points: n, floor_z: floor, ceiling_z: ceil, ...o.info } };
+};
+
+if (typeof self !== 'undefined' && typeof window === 'undefined') { // inside a Web Worker
+  self.onmessage = async e => {
+    try {
+      const r = await LS.run(e.data.file, e.data.name || 'Pièce', (p, text) => self.postMessage({ progress: p, text }));
+      self.postMessage(r);
+    } catch (err) { self.postMessage({ error: String(err && err.message || err) }); }
+  };
+}
+if (typeof window !== 'undefined') window.LieuxScan = LS;
+</script>
+<script>
+(()=>{const $$=id=>document.getElementById(id);let W=null;
+ const ERR={not_zip:'Ce fichier n’est pas un .zip lisible.',zip64:'Ce .zip est trop gros pour être lu ici.',bad_zip:'Ce .zip est abîmé. Recompressez l’enregistrement.',
+  zip_method:'Ce .zip utilise une compression inconnue. Recompressez-le avec l’app Fichiers.',no_odometry:'Ce .zip ne contient pas d’enregistrement Stray Scanner (fichier odometry.csv introuvable).',
+  no_intrinsics:'Il manque les réglages de la caméra dans l’enregistrement.',no_depth:'Pas de profondeur LiDAR dans cet enregistrement : il faut un iPhone Pro ou iPad Pro avec LiDAR.',
+  too_short:'Enregistrement trop court. Filmez au moins 10 secondes.',no_floor:'Le sol n’a pas été trouvé. Filmez aussi le sol en marchant.',
+  no_walls:'Pas assez de murs filmés. Faites le tour de la pièce en montrant chaque mur.',no_room:'Impossible de tracer la pièce. Refilmez en faisant le tour complet.',
+  png_format:'Format d’image de profondeur inattendu. Mettez à jour Stray Scanner.'};
+ function ui(run){$$('zipRun').hidden=!run;$$('impZip').disabled=$$('impScan').disabled=run}
+ function stop(){if(W){W.terminate();W=null}ui(false)}
+ $$('impZip').onclick=()=>$$('impZipF').click();
+ $$('zipStop').onclick=()=>{stop();impShow('Calcul arrêté.',1)};
+ $$('impZipF').onchange=e=>{const f=(e.target.files||[])[0];e.target.value='';if(!f)return;
+  if(!/\.zip$/i.test(f.name)&&!/zip/.test(f.type))return impShow('Choisissez le fichier .zip de l’enregistrement (appui long dans Fichiers, puis « Compresser »).',1);
+  if(typeof DecompressionStream==='undefined'||typeof Worker==='undefined')return impShow('Ce navigateur est trop ancien pour calculer le plan. Mettez à jour l’iPhone (iOS 16.4 ou plus récent).',1);
+  stop();impShow('');ui(true);$$('zipBar').value=0;$$('zipT').textContent='Préparation…';
+  const url=URL.createObjectURL(new Blob([$$('lieuxScanSrc').textContent],{type:'text/javascript'}));
+  try{W=new Worker(url)}catch(err){URL.revokeObjectURL(url);ui(false);return impShow('Le calcul ne peut pas démarrer dans ce navigateur.',1)}
+  const nom='Pièce '+((typeof LIEU!=='undefined'&&LIEU.rooms?LIEU.rooms.length:0)+1);
+  W.onmessage=ev=>{const d=ev.data;
+   if(d.progress!=null){$$('zipBar').value=d.progress;$$('zipT').textContent=d.text||'';return}
+   URL.revokeObjectURL(url);W.terminate();W=null;ui(false);
+   if(d.error)return impShow(ERR[d.error]||('Le calcul a échoué ('+d.error+').'),1);
+   try{const r=d.plan.rooms[0];scanImport(d.plan);showPanel('imp','impBtn',false);
+    const w=(d.plan.source.warnings||[]).filter(x=>!/plafond/.test(x));
+    setTimeout(()=>toast('« '+r.name+' » : '+r.area_m2.toFixed(1).replace('.',',')+' m², plafond '+(r.ceiling_measured?r.ceiling_h.toFixed(2).replace('.',',')+' m':'non filmé (2,50 m par défaut)')+', calculé en '+String(d.plan.source.runtime_s).replace('.',',')+' s.'+(w.length?' '+w.join(' '):'')),1600)}
+   catch(err){impShow(String(err&&err.message||err),1)}};
+  W.onerror=()=>{URL.revokeObjectURL(url);stop();impShow('Le calcul a échoué (mémoire insuffisante ?). Essayez un enregistrement plus court.',1)};
+  W.postMessage({file:f,name:nom})};
 })();
 </script>
 </body></html>
