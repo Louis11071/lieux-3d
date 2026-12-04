@@ -1123,7 +1123,7 @@ function putRoom(r,meubles,f){LIEU.rooms.push(r);if(r.cMur&&HX.test(r.cMur)&&r.c
   if(ph&&m.t==='escalier_colimacon'){const q=colimPose(m);for(const st of['existant','projet'])FE[st].add.push(Object.assign({id:uid(),k:ph.k,x:p[0],y:p[1],lv:0,zr:0},q));return}
   if(m.reuse&&!m.mod&&LIEU.meubles.some(q=>q.k===m.reuse)){for(const st of['existant','projet'])FE[st].add.push({id:uid(),k:m.reuse,x:p[0],y:p[1],lv:0,zr:0,a});return}
   if(ph){const tint=m.c&&m.c!=='#8a8f96'&&m.matched?m.c:null;for(const st of['existant','projet'])FE[st].add.push(Object.assign({id:uid(),k:ph.k,x:p[0],y:p[1],lv:0,zr:0,a,dim:[m.w,m.d,m.h]},tint?{tint}:{}));return}
-  const d={k:'ai_'+uid(),n:m.n,t:m.t,mat:m.mat,w:m.w,d:m.d,h:m.h,c:m.c,c2:m.c2};if(Array.isArray(m.parts)&&m.parts.length)d.parts=m.parts;LIEU.meubles.push(d);for(const st of['existant','projet'])FE[st].add.push({id:uid(),k:d.k,x:p[0],y:p[1],lv:0,zr:0,a})})}
+  const d={k:'ai_'+uid(),n:m.n,t:m.t,mat:m.mat,w:m.w,d:m.d,h:m.h,c:m.c,c2:m.c2};if(Array.isArray(m.parts)&&m.parts.length){d.parts=m.parts;if(m.tex)d.tex=m.tex}if(m.mesh)d.mesh=m.mesh;if(m.ph)d.ph=m.ph;if(m.view)d.view=m.view;LIEU.meubles.push(d);for(const st of['existant','projet'])FE[st].add.push({id:uid(),k:d.k,x:p[0],y:p[1],lv:0,zr:0,a})})}
 function finRooms(r,msg){if(!saveLieu())toast('Stockage du navigateur plein ou bloqué : les pièces ne seront pas gardées.');genLieu();build();const s=SEEDS.find(q=>q.id===r.id);if(s)place(s.x,s.y,0);lit();ui();wcRooms();roomsUi();emptyUi();rv3dirty=true;toast(msg)}
 function addRoom(r,meubles,src){const f=placeNew(r);putRoom(r,meubles,f);
  finRooms(r,'« '+r.nom+' » ajoutée au projet'+(src?' à partir de '+src:'')+'. Ajustez-la dans Marteau → Pièces du projet.')}
@@ -1173,13 +1173,43 @@ function scanImport(j){if(!j||j.format!=='lieux-scan/1'||!Array.isArray(j.rooms)
   const room={id:'r'+uid(),nom:String(q.name||('Pièce '+(k+1))).slice(0,32),h,pts,ouv,cSol:'#c9a27a',cMur:''};ids[q.id]=room;
   nodes.push({id:String(q.id||k),res:{room,meubles:[]},off:[0,0],on:true})});
  if(!nodes.length)throw new Error('Aucune pièce lisible dans ce scan.');
+ let nMod=0,nM=0,nReal=0;
  (j.objects||[]).forEach(o=>{const R=ids[o.room],nd=R&&nodes.find(x=>x.res.room===R);if(!nd||!Array.isArray(o.center)||!Array.isArray(o.size)||o.type==='outlet')return;
-  nd.res.meubles.push({t:o.type,n:String(o.label||o.type).slice(0,40),x:+o.center[0],y:-o.center[1],w:+o.size[0],d:+o.size[1],h:+o.size[2],r:-(+o.yaw_deg||0),c:'#8a8f96'})});
+  const m={t:SCANP[o.type]||'autre',n:String(o.label||o.type).slice(0,40),x:+o.center[0],y:-o.center[1],w:+o.size[0],d:+o.size[1],h:+o.size[2],r:-(+o.yaw_deg||0),c:HX.test(o.color||'')?o.color.toLowerCase():'#8a8f96'};
+  const ph=okPhotos(o.photos);if(ph)m.ph=ph;
+  /* le vrai maillage LiDAR du meuble, s'il est fourni ; sinon le modèle du catalogue le plus proche, mis à ses dimensions ; sinon construit sur mesure */
+  const sm=okScanMesh(o.mesh);if(sm)m.mesh=sm;if(ph||sm){nReal++}else{const k=typeof o.catalogue==='string'&&o.catalogue.startsWith('ph:')?o.catalogue.slice(3):scanModel(m);if(k){m.mod=k;nMod++}}
+  nd.res.meubles.push(m);nM++});
  const s=j.source||{};IMP.info=Object.assign({},s,{imported:new Date().toISOString()});
- addRooms({rooms:nodes,proj:false,fx:[]});
- toast(nodes.length+(nodes.length>1?' pièces importées':' pièce importée')+' depuis le scan 3D'+(noH?' · hauteur sous plafond non mesurée, 2,50 m par défaut : corrigez-la dans Marteau → Pièces du projet.':'.'))}
+ const res={rooms:nodes,proj:false,fx:[]},hNote=noH?' Hauteur sous plafond non mesurée : 2,50 m par défaut, à corriger sur le plan.':'';
+ /* le plan d'architecte s'ouvre d'abord : on vérifie, on corrige, et « Créer » valide puis construit la 3D */
+ if(typeof planOpen==='function'&&$('impRes')){IMP.res=res;
+  const R0=nodes[0].res.room,c=roomCen(R0);$('impRN').textContent=nodes.length>1?nodes.length+' pièces scannées':R0.nom+' · '+f2(c[3]-c[2])+' × '+f2(c[5]-c[4])+' m, '+f2(R0.h)+' m sous plafond';
+  $('impRS').textContent='Scan 3D à vérifier'+(nM?' · '+nM+' meuble'+(nM>1?'s':'')+(nReal?', dont '+nReal+' à leurs vraies dimensions avec photo ou relevé 3D':'')+(nMod?', dont '+nMod+' remplacé'+(nMod>1?'s':'')+' par un modèle du catalogue':''):'')+'.'+hNote;
+  impUi();impList();planOpen();
+  /* version claude.ai : Claude recrée les meubles scannés tout de suite, sans attendre un clic */
+  if(SMP&&typeof plEnhance==='function'){const l=plScanM();if(l.length)plEnhance(l)}
+  return'plan'}
+ addRooms(res);
+ toast(nodes.length+(nodes.length>1?' pièces importées':' pièce importée')+' depuis le scan 3D'+(noH?' · hauteur sous plafond non mesurée, 2,50 m par défaut : corrigez-la dans Marteau → Pièces du projet.':'.'));return'added'}
+/* type de meuble de l'appli pour chaque type du scan */
+const SCANP={bed:'lit',sofa:'canape',armchair:'fauteuil',chair:'chaise',table:'table',coffee_table:'table_basse',nightstand:'chevet',desk:'bureau',wardrobe:'armoire',dresser:'commode',tv_stand:'meuble_tv',bookcase:'bibliotheque',shelf:'etagere',tv:'television',refrigerator:'frigo',oven:'four',kitchen_cabinet:'cuisine_bas',washing_machine:'lave_linge',toilet:'wc',bathtub:'baignoire',sink:'lavabo',lamp:'lampe',plant:'plante',mirror:'miroir',rug:'tapis',radiator:'radiateur'};
+/* maillage d'un meuble scanné (format mm-int16/rgb-uint8/tri-uint16, en base64) : vérifié et borné avant d'être gardé */
+function okScanMesh(q){const B=/^[A-Za-z0-9+/]*={0,2}$/;if(!q||q.format!=='mm-int16/rgb-uint8/tri-uint16')return null;const nv=q.n_vertices|0,nt=q.n_triangles|0;
+ if(!(nv>=3&&nv<=65535&&nt>=1&&nt<=20000))return null;if(![q.vertices,q.colors,q.triangles].every(s=>typeof s==='string'&&B.test(s)))return null;
+ const len=s=>s.length/4*3-(s.endsWith('==')?2:s.endsWith('=')?1:0);if(len(q.vertices)!==nv*6||len(q.colors)!==nv*3||len(q.triangles)!==nt*6)return null;
+ return{v:q.vertices,c:q.colors,f:q.triangles,nv,nt}}
+/* photos d'un meuble scanné (façade, dessus), découpées dans la vidéo : JPEG en base64, taille bornée */
+function okPhotos(q){if(!q||typeof q!=='object')return null;const o={},B=/^\/9j\/[A-Za-z0-9+/]+={0,2}$/;
+ for(const[k,s]of[['f',q.front],['t',q.top]])if(typeof s==='string'&&s.length<200000&&B.test(s))o[k]=s;return o.f||o.t?o:null}
+/* genre de meuble (vocabulaire du catalogue) pour chaque type du scan */
+const SCANG={sofa:'canapé',armchair:'fauteuil',chair:'chaise',stool:'tabouret',table:'table',coffee_table:'table basse',nightstand:'chevet',desk:'bureau',bed:'lit',wardrobe:'armoire',dresser:'commode',sideboard:'buffet',tv_stand:'meuble tv',bookcase:'bibliothèque',tv:'télévision',refrigerator:'réfrigérateur',oven:'four',kitchen_cabinet:'cuisine',washing_machine:'lave-linge',toilet:'wc',bathtub:'baignoire',sink:'lavabo',lamp:'lampe',plant:'plante',mirror:'miroir',rug:'tapis'};
+/* modèle du catalogue le plus proche d'un meuble mesuré : même genre, taille la plus proche ; null si le catalogue n'en a pas */
+function scanModel(m){if(typeof CATA==='undefined'||!CATA||!Array.isArray(CATA.models)||!CATA.models.length||typeof matchCands!=='function'||typeof genreOf!=='function')return null;
+ const g=SCANG[m.t]||genreOf(m.n);if(!g)return null;const c=matchCands(Object.assign({},m,{n:g,mod:null}))[0];
+ return c&&genreOf(c.nom)===g&&typeof CAT!=='undefined'&&CAT.some(k=>k.k==='ph:'+c.id)?c.id:null}
 {const b=$('impScan'),f=$('impScanF');if(b&&f){b.onclick=()=>f.click();f.onchange=async()=>{const x=f.files&&f.files[0];f.value='';if(!x)return;
- try{scanImport(JSON.parse(await x.text()));if(typeof showPanel==='function')showPanel('imp','impBtn',false)}catch(e){toast(e&&e.message?e.message:'Fichier illisible.')}}}}
+ try{if(scanImport(JSON.parse(await x.text()))!=='plan'&&typeof showPanel==='function')showPanel('imp','impBtn',false)}catch(e){toast(e&&e.message?e.message:'Fichier illisible.')}}}}
 function roomsUi(){const L2=$('roomsL');if(!L2)return;$('roomsH').hidden=!LIEU.rooms.length;if($('scanExp'))$('scanExp').hidden=!LIEU.rooms.length;
  L2.replaceChildren(...LIEU.rooms.map(r=>{const l=document.createElement('li'),n=document.createElement('b'),w=document.createElement('div');w.className='rmv';const c=roomCen(r);n.textContent=(nm().nm[r.id]||r.nom)+' · '+f2(c[3]-c[2])+' × '+f2(c[5]-c[4])+' m';
   const mk=(t,lab,f)=>{const b=document.createElement('button');b.textContent=t;b.title=lab;b.setAttribute('aria-label',lab+' : '+(r.nom||'pièce'));b.onclick=()=>f(b);w.append(b)};
@@ -1429,7 +1459,7 @@ function addRooms(R){const sel=R.rooms.filter(e=>e.on);if(!sel.length)return;ded
 /* écran de résultat */
 const matNom=id=>{const m=typeof CATA!=='undefined'&&CATA&&CATA.materials&&CATA.materials.find(x=>x.id===id);return m?m.nom:id},modNom=id=>{const m=typeof CATA!=='undefined'&&CATA&&CATA.models&&CATA.models.find(x=>x.id===id);return m?m.nom:id};
 function roomDetail(res){const tx=(s,lab)=>{const li=document.createElement('li'),b=document.createElement('b');b.textContent=lab+' : ';li.append(b,s&&s.how==='lib'?matNom(s.id)+' (bibliothèque, teinte ajustée)':s&&s.how==='crop'?'texture tirée de la vidéo':'couleur unie');return li};
- const cr=[];if(res.corr&&res.corr.length){const li=document.createElement('li'),b=document.createElement('b');b.textContent='2e passe : ';li.append(b,res.corr.join(' · '));cr.push(li)}if(res.dbl>0){const li=document.createElement('li');li.textContent=res.dbl+(res.dbl>1?' objets comptés deux fois retirés':' objet compté deux fois retiré');cr.push(li)}if(res.match){const q=res.match,li=document.createElement('li'),b=document.createElement('b');b.textContent='Objets : ';li.append(b,q.n+' comparés au catalogue · '+q.mod+' modèle'+(q.mod>1?'s':'')+' du catalogue · '+q.re+' recréé'+(q.re>1?'s':'')+' en formes'+(q.reuse?' · '+q.reuse+' déjà vu'+(q.reuse>1?'s':''):'')+'. Touchez un meuble sur le plan pour changer.');cr.push(li)}
+ const cr=[];if(res.corr&&res.corr.length){const li=document.createElement('li'),b=document.createElement('b');b.textContent='2e passe : ';li.append(b,res.corr.join(' · '));cr.push(li)}if(res.dbl>0){const li=document.createElement('li');li.textContent=res.dbl+(res.dbl>1?' objets comptés deux fois retirés':' objet compté deux fois retiré');cr.push(li)}if(res.match){const q=res.match,li=document.createElement('li'),b=document.createElement('b');b.textContent='Objets : ';li.append(b,q.n+' comparés au catalogue · '+q.mod+' modèle'+(q.mod>1?'s':'')+' du catalogue · '+q.re+' recréé'+(q.re>1?'s':'')+' en formes'+(q.tex?', dont '+q.tex+' avec l’image de la vidéo':'')+(q.reuse?' · '+q.reuse+' déjà vu'+(q.reuse>1?'s':''):'')+'. Touchez un meuble sur le plan pour changer.');cr.push(li)}
  return[...cr,tx(res.sol,'Sol'),tx(res.murs,'Murs'),...res.meubles.map(m=>{const li=document.createElement('li'),b=document.createElement('b'),sw=document.createElement('i');sw.style.background=m.c;b.textContent=m.n;
   li.append(sw,b,' · '+f2(m.w)+' × '+f2(m.d)+' m · '+(m.mod?'modèle 3D « '+modNom(m.mod)+' »':m.reuse?'déjà recréé dans ce projet':m.parts?'recréé en '+m.parts.length+' formes':'construit sur mesure'+(m.mat?', '+matNom(m.mat).toLowerCase():'')));return li})]}
 function impList(){const R=IMP.res,L=$('impML');L.replaceChildren(...R.rooms.map(e=>{const li=document.createElement('li'),lab=document.createElement('label'),cb=document.createElement('input'),b=document.createElement('b'),c=roomCen(e.res.room),ul=document.createElement('ul');
@@ -1557,7 +1587,9 @@ const PLT={porte:'Porte',fenetre:'Fenêtre',baie:'Passage'};
 #plI li label.ck{padding:4px 0}#plI li em{font-style:normal;color:#a35a00;font-size:11px}#plI .dan{color:#a30000}
 #plI dl{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;margin:0}#plI dt{color:var(--soft)}#plI dd{margin:0}
 .plf{display:flex;gap:8px;align-items:center;padding:10px 16px;border-top:1px solid var(--line);background:#fff}.plf small{flex:1;min-width:0}
-@media(max-width:760px){.plm{grid-template-columns:1fr;grid-template-rows:1fr auto}#plI{border-left:0;border-top:1px solid var(--line);max-height:38vh}.plh{padding:8px 12px}.plh small{display:none}.plf{padding:8px 12px}.plf small{display:none}.plf button{flex:1}.pll{display:none}}`;
+@media(max-width:760px){.plm{grid-template-columns:1fr;grid-template-rows:1fr auto}#plI{border-left:0;border-top:1px solid var(--line);max-height:38vh}.plh{padding:8px 12px}.plh small{display:none}.plf{padding:8px 12px}.plf small{display:none}.plf button{flex:1}.pll{display:none}}
+/* iPhone : le pied du plan reste au-dessus de la barre d'accueil, et l'en-tête sous l'encoche */
+.plf{padding-bottom:max(8px,env(safe-area-inset-bottom))}.plh{padding-top:max(8px,env(safe-area-inset-top))}`;
  document.head.appendChild(st)})();
 
 /* ---- géométrie ---- */
@@ -1704,7 +1736,12 @@ function plNum(lab,v,min,max,step,on){const i=plEl('input',{type:'number',min,ma
 function plInsp(live){const I=$('plI'),S=PL.sel;if(live&&document.activeElement&&I.contains(document.activeElement))return;I.replaceChildren();
  if(!S){I.append(plEl('h3',{textContent:'Comment corriger le plan'}),plEl('p',{textContent:'Touchez une pièce, un mur, un coin, une porte ou un meuble pour le modifier. Glissez une pièce pour la déplacer (elle s’aimante aux autres), un mur pour agrandir la pièce, un coin pour la déformer. Double-cliquez sur un mur pour y percer une porte. Molette ou deux doigts pour zoomer, glisser dans le vide pour se déplacer.'}),
   plEl('h3',{textContent:'Pièces trouvées'}),plEl('ul',null,...plRooms().map(e=>{const cb=plEl('input',{type:'checkbox',checked:e.on});cb.onchange=()=>{plPush();e.on=cb.checked;plUi()};const c=roomCen(e.res.room),b=plEl('b',{textContent:e.res.room.nom});
-   const lab=plEl('label',{className:'ck'},cb,b,' · '+f2(plArea(e.res.room.pts))+' m²');if(e.bad)lab.append(' ',plEl('em',{textContent:'à vérifier',title:e.why||''}));const li=plEl('li',null,lab);li.ondblclick=()=>{PL.sel={t:'room',e};plUi()};return li})));return}
+   const lab=plEl('label',{className:'ck'},cb,b,' · '+f2(plArea(e.res.room.pts))+' m²');if(e.bad)lab.append(' ',plEl('em',{textContent:'à vérifier',title:e.why||''}));const li=plEl('li',null,lab);li.ondblclick=()=>{PL.sel={t:'room',e};plUi()};return li})));
+  /* meubles scannés : recréation détaillée par Claude (seulement si Claude est disponible, donc pas dans la version publique) */
+  const sm=plScanM();if(typeof SMP!=='undefined'&&SMP&&sm.length){const n=sm.filter(m=>m.view!=='parts').length,b=plBtn(PL.enh?'Claude recrée les meubles… '+PL.enh.i+'/'+PL.enh.n:n?'Améliorer les '+n+' meuble'+(n>1?'s':'')+' avec Claude':'Tous les meubles sont recréés',()=>plEnhance(sm.filter(m=>m.view!=='parts')),'wide'+(n&&!PL.enh?' pri':''));b.disabled=!!PL.enh||!n;
+   I.append(plEl('h3',{textContent:'Meubles scannés'}),plEl('p',{textContent:PL.enh?'Claude regarde les photos de la vidéo et recrée la forme de chaque meuble (portes, tiroirs, pieds…). Vous pouvez vérifier le plan en attendant.':'Ils sont à leurs dimensions exactes, avec la photo de la vidéo. Claude peut recréer leur forme (portes, tiroirs, pieds…) et leur donner un nom.'}),b);
+   if(PL.enh)I.append(plBtn('Arrêter',()=>{if(PL.enhAb)PL.enhAb.abort()},'wide'))}
+  if(PL.enhMsg)I.append(plEl('p',{textContent:PL.enhMsg,role:'status'}));return}
  const e=S.e,r=e.res.room;
  if(S.t==='room'){const nmI=plEl('input',{value:r.nom,maxLength:32});nmI.onchange=()=>{const v=nmI.value.trim().slice(0,32);if(v&&v!==r.nom){plPush();r.nom=v;plUi()}};
   const cb=plEl('input',{type:'checkbox',checked:e.on});cb.onchange=()=>{plPush();e.on=cb.checked;plUi()};const c=roomCen(r);
@@ -1728,8 +1765,10 @@ function plInsp(live){const I=$('plI'),S=PL.sel;if(live&&document.activeElement&
   I.append(plEl('p',null,plEl('small',{textContent:'Glissez l’ouverture le long du mur pour la déplacer.'})),plEl('div',{className:'row'},plBtn('Supprimer',plDel,'dan')));return}
  if(S.t==='meuble'){const m=S.m,nmI=plEl('input',{value:m.n||'',maxLength:40});nmI.onchange=()=>{plPush();m.n=nmI.value.trim().slice(0,40)||m.n;plUi()};
   I.append(plEl('h3',{textContent:'Meuble · '+r.nom}),plEl('label',null,'Nom',nmI),plEl('div',{className:'row'},plNum('Largeur (m)',m.w,.1,6,.05,v=>{plPush();m.w=v;plUi()}),plNum('Profondeur (m)',m.d,.02,6,.05,v=>{plPush();m.d=v;plUi()})),
-   plEl('p',{textContent:m.mod?'Modèle 3D : '+modNom(m.mod):m.reuse?'Objet déjà recréé dans ce projet':m.parts?'Recréé avec des formes simples':'Construit sur mesure'}),
-   ...(m.t!=='escalier_colimacon'&&((m.alts&&m.alts.length)||m.parts)?[plEl('h4',{textContent:'Objet à utiliser'}),plModPick(m)]:[]),
+   plEl('p',{textContent:m.mesh&&m.view==='brut'?'Relevé 3D brut du scan':m.view==='parts'&&m.parts?'Recréé par Claude aux dimensions du scan ('+m.parts.length+' pièces)':m.mesh?'Scanné à ses dimensions'+(m.ph?', avec la photo de la vidéo':''):m.mod?'Modèle 3D : '+modNom(m.mod):m.reuse?'Objet déjà recréé dans ce projet':m.parts?'Recréé d’après la vidéo ('+m.parts.length+' formes)':'Construit sur mesure'}),
+   ...(m.t!=='escalier_colimacon'&&((m.alts&&m.alts.length)||m.parts||m.mesh)?[plEl('h4',{textContent:'Objet à utiliser'}),plModPick(m)]:[]),
+   ...(typeof SMP!=='undefined'&&SMP&&m.ph?[(()=>{const b=plBtn(PL.enh?'Claude recrée les meubles…':m.view==='parts'?'Recréer à nouveau avec Claude':'Améliorer avec Claude',()=>plEnhance([m]),'wide');b.disabled=!!PL.enh;return b})()]:[]),
+   ...(PL.enhMsg?[plEl('p',{textContent:PL.enhMsg,role:'status'})]:[]),
    ...(m.t==='escalier_colimacon'?[plEl('p',{textContent:'Colimaçon : monte dans le sens '+(m.sens==='h'?'horaire':'antihoraire')+' (flèche orange), palier d’arrivée vers '+['le haut','la droite','le bas','la gauche'][Math.round(((m.r%360)+360)%360/90)%4]+' du plan. Une trémie ronde sera ouverte dans le plafond.'}),
     plEl('div',{className:'row'},plBtn('Inverser le sens',()=>{plPush();m.sens=m.sens==='h'?'a':'h';plUi()}),plBtn('Palier ⟳ 45°',()=>{plPush();m.r=(m.r+45)%360;plUi()}))]:[]),
    plEl('div',{className:'row'},plBtn('Pivoter ¼ de tour',()=>{plPush();m.r=(m.r+90)%360;plUi()}),plBtn('Supprimer',plDel,'dan')));return}}
@@ -1749,7 +1788,7 @@ function planOpen(){if(!IMP.res)return;PL.R=IMP.res;PL.sel=null;PL.hist=[];PL.fu
    else if(ev.key.toLowerCase()==='r'&&PL.sel){if(PL.sel.t==='room')plRot(PL.sel.e);else if(PL.sel.t==='meuble'){plPush();PL.sel.m.r=(PL.sel.m.r+90)%360;plUi()}}
    ev.stopPropagation()},true);document.addEventListener('keyup',ev=>{if(!$('plan').hidden)ev.stopPropagation()},true)}
  plSize();plFit();plUi();$('plGo').focus()}
-function planClose(){$('plan').hidden=true;document.body.classList.remove('planning');PL.drag=null;PL.pts.clear();if(IMP.res){plRooms().forEach(plNorm);impList()}}
+function planClose(){if(PL.enhAb)PL.enhAb.abort();$('plan').hidden=true;document.body.classList.remove('planning');PL.drag=null;PL.pts.clear();if(IMP.res){plRooms().forEach(plNorm);impList()}}
 
 /* escalier en colimaçon vu de dessus : cercle, marches en éventail, mât, palier d'arrivée (vers le haut du repère) et flèche de montée */
 function plColim(g,m,k,sel){const R=Math.min(m.w,m.d)/2*k,ink=sel?'#14506b':'#4d5960',cw=m.sens==='h',L0=-Math.PI*.75,L1=-Math.PI*.25;
@@ -1766,11 +1805,22 @@ function plColim(g,m,k,sel){const R=Math.min(m.w,m.d)/2*k,ink=sel?'#14506b':'#4d
  if(R>26){g.fillStyle='#46525a';g.font='600 9px Archivo,Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('arrivée',Math.cos(-Math.PI/2)*R*.72,Math.sin(-Math.PI/2)*R*.72+(R>60?0:0))}}
 
 /* choix de l'objet : modèle retenu, autres propositions du catalogue, ou recréation en formes */
+const plScanM=()=>plRooms().flatMap(e=>e.res.meubles||[]).filter(m=>m.ph&&(m.ph.f||m.ph.t));
+async function plEnhance(list){if(PL.enh||!list.length)return;PL.enhMsg='';PL.enh={i:0,n:list.length};PL.enhAb=new AbortController();plUi();
+ try{const r=await scanEnhance(list,(i,n)=>{PL.enh={i,n};plUi()},PL.enhAb.signal);
+  PL.enhMsg=r.ok+' meuble'+(r.ok>1?'s':'')+' recréé'+(r.ok>1?'s':'')+' par Claude sur '+r.n+'.'+(r.junk?' '+r.junk+' objet'+(r.junk>1?'s':'')+' marqué'+(r.junk>1?'s':'')+' « À supprimer ? » : ce ne sont sans doute pas des meubles.':'')}
+ catch(e){const c=e&&e.code;PL.enhMsg=c==='not_granted'?'Accès à Claude refusé.':c==='rate_limited'?'Limite d’utilisation de Claude atteinte : réessayez plus tard.':c==='noai'||c==='noimg'?'Claude n’est pas disponible ici : ouvrez la page sur claude.ai.':(c==='cancelled'||c==='aborted'||(e&&e.name==='AbortError'))?'Amélioration arrêtée.':'Claude n’a pas pu recréer les meubles. Réessayez.'}
+ PL.enh=null;PL.enhAb=null;plUi()}
 function plModPick(m){const box=plEl('div',{className:'plmods'}),opts=[...new Set([m.mod,...(m.alts||[])].filter(Boolean))].slice(0,4);
+ /* meuble scanné : bloc avec photo (par défaut) ou relevé 3D brut */
+ if(m.mesh){for(const[v,ic,t]of[['','▣',m.ph?'À ses dimensions, avec photo':'À ses dimensions'],['brut','⁂','Relevé 3D brut']]){const on=(m.view||'')===v,b=plEl('button',{type:'button',className:'plmod re'+(on?' on':'')});b.setAttribute('aria-pressed',on);
+  b.append(plEl('b',{textContent:ic}),plEl('span',{textContent:t}));b.onclick=()=>{plPush();m.view=v||undefined;plUi()};box.append(b)}
+  if(m.parts&&m.parts.length){const on=m.view==='parts',b=plEl('button',{type:'button',className:'plmod re'+(on?' on':'')});b.setAttribute('aria-pressed',on);
+   b.append(plEl('b',{textContent:'◧'}),plEl('span',{textContent:'Recréé par Claude ('+m.parts.length+' pièces)'}));b.onclick=()=>{plPush();m.view='parts';plUi()};box.append(b)}}
+ if(m.parts&&m.parts.length&&!m.mesh){const on=!m.mod&&!m.reuse,b=plEl('button',{type:'button',className:'plmod re'+(on?' on':'')});b.setAttribute('aria-pressed',on);
+  b.append(plEl('b',{textContent:'◧'}),plEl('span',{textContent:'Recréé d’après la vidéo ('+m.parts.length+' pièces)'}));b.onclick=()=>{plPush();m.mod=null;m.reuse=null;plUi()};box.append(b)}
  opts.forEach(id=>{const c=typeof CATA!=='undefined'&&CATA&&CATA.models.find(x=>x.id===id);if(!c)return;const b=plEl('button',{type:'button',className:'plmod'+(m.mod===id?' on':''),title:c.nom});b.setAttribute('aria-pressed',m.mod===id);
   b.append(plEl('img',{src:c.vignette,alt:''}),plEl('span',{textContent:c.nom}));b.onclick=()=>{plPush();m.mod=id;m.reuse=null;plUi()};box.append(b)});
- if(m.parts&&m.parts.length){const on=!m.mod&&!m.reuse,b=plEl('button',{type:'button',className:'plmod re'+(on?' on':'')});b.setAttribute('aria-pressed',on);
-  b.append(plEl('b',{textContent:'◧'}),plEl('span',{textContent:'Recréer avec des formes ('+m.parts.length+' pièces)'}));b.onclick=()=>{plPush();m.mod=null;m.reuse=null;plUi()};box.append(b)}
  return box}
 {const st=document.createElement('style');st.textContent='.plmods{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 10px}.plmod{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px;border:1px solid var(--line,#d5dade);background:#fff;font-size:11px;line-height:1.2;text-align:center;cursor:pointer;border-radius:4px}.plmod img{width:100%;aspect-ratio:1;object-fit:cover;background:#eef1f3}.plmod.on{border:2px solid #14506b;background:#eaf3f7}.plmod.re b{font-size:34px;line-height:1.6;color:#46525a}#plan h4{margin:10px 0 2px;font-size:12px}';document.head.appendChild(st)}
 /* ---------- reconnaissance des objets filmés : comparaison aux vignettes du catalogue CC0, sinon recréation en formes simples ---------- */
@@ -1806,35 +1856,72 @@ const MPROMPT=(objs,prevs)=>`Tu reçois ${objs.length} planche${objs.length>1?'s
 Pour chaque planche, dans l'ordre :
 - "choix" = le numéro de la vignette qui représente le même genre d'objet avec une allure proche (forme générale, nombre de places, de portes ou de tiroirs, pieds, style). La couleur et la matière ne comptent pas : le modèle sera teint à la couleur filmée et mis aux dimensions mesurées. 0 si aucune ne convient vraiment (par exemple un canapé d'angle face à des canapés droits, un lampadaire face à des suspensions, un fauteuil face à des chaises).
 - "autres" = jusqu'à 3 autres numéros plausibles, du plus au moins ressemblant (pour laisser le choix à l'utilisateur).
+- "face" = true si l'image de gauche montre l'objet à peu près de face (moins de 30° de biais), entier et sans grand objet devant ; false sinon. Si true, l'image sera plaquée sur l'avant des pièces : place alors chaque pièce exactement là où elle apparaît sur l'image.
 - "deja" = l'identifiant d'un objet déjà recréé dans ce projet si c'est le même objet (liste ci-dessous), sinon null.
-- "pieces" = l'objet recréé en formes simples, utilisé si aucun modèle ne convient : de 3 à 24 pièces qui reproduisent l'allure réelle (plateau, pieds, dossier, accoudoirs, coussins, portes, tiroirs, poignées, abat-jour, cadre…). Repère de l'objet : x de gauche à droite le long de la largeur (de −L/2 à +L/2), y du dos (−P/2) vers l'avant (+P/2), z = hauteur du bas de la pièce au-dessus du sol. Pour chaque pièce : "forme" parmi "boite", "cylindre" (axe vertical, l = diamètre, h = hauteur), "cylindre_x" et "cylindre_y" (couchés le long de x ou de y : longueur l ou p, diamètre h), "sphere" (l = diamètre, z = bas de la sphère), "cone" (axe vertical, l = diamètre en bas, p = diamètre en haut) ; x, y = centre de la pièce ; l, p, h en mètres ; "couleur" en #rrggbb, vue en pleine lumière ; "aspect" parmi "mat", "brillant", "metal", "verre", "tissu". Tout doit tenir dans L × P × H.
+- "pieces" = l'objet filmé recréé en formes simples : c'est ce qui sera affiché par défaut, le modèle de la bibliothèque n'est qu'une option. Reproduis fidèlement CE meuble-là, pas un meuble type : de 3 à 40 pièces, avec le bon nombre de portes, tiroirs, étagères, places, coussins et pieds, leurs proportions et positions réelles, les poignées, plinthes, moulures, accoudoirs, abat-jour, cadre…, et la couleur propre à chaque pièce. Repère de l'objet : x de gauche à droite le long de la largeur (de −L/2 à +L/2), y du dos (−P/2) vers l'avant (+P/2), z = hauteur du bas de la pièce au-dessus du sol. Pour chaque pièce : "forme" parmi "boite", "cylindre" (axe vertical, l = diamètre, h = hauteur), "cylindre_x" et "cylindre_y" (couchés le long de x ou de y : longueur l ou p, diamètre h), "sphere" (l = diamètre, z = bas de la sphère), "cone" (axe vertical, l = diamètre en bas, p = diamètre en haut) ; x, y = centre de la pièce ; l, p, h en mètres ; "couleur" en #rrggbb, vue en pleine lumière ; "aspect" parmi "mat", "brillant", "metal", "verre", "tissu". Tout doit tenir dans L × P × H.
 Planches (nom donné à l'objet et dimensions mesurées L × P × H) :
 ${objs.map((m,i)=>`${i+1}. « ${m.n} » — ${[m.w,m.d,m.h].map(v=>(+v).toFixed(2)).join(' × ')} m, couleur ${m.c}${m.c2?', couleur secondaire '+m.c2:''}`).join('\n')}
 Objets déjà recréés dans ce projet : ${prevs.length?prevs.map(d=>`${d.k} — ${d.n} — ${[d.w,d.d,d.h].map(v=>(+v).toFixed(2)).join(' × ')} m`).join(' ; '):'aucun'}.
-Réponds uniquement en JSON : {"objets":[{"planche":1,"choix":3,"autres":[5,2],"deja":null,"pieces":[{"forme":"boite","x":0,"y":0,"z":0.4,"l":1.6,"p":0.9,"h":0.1,"couleur":"#8a8f96","aspect":"tissu"}]}]}`;
+Réponds uniquement en JSON : {"objets":[{"planche":1,"choix":3,"autres":[5,2],"face":true,"deja":null,"pieces":[{"forme":"boite","x":0,"y":0,"z":0.4,"l":1.6,"p":0.9,"h":0.1,"couleur":"#8a8f96","aspect":"tissu"}]}]}`;
 /* pièces d'un assemblage : formes connues, nombres bornés, tout tient dans l'encombrement mesuré */
 const FORMES=['boite','cylindre','cylindre_x','cylindre_y','sphere','cone'],ASPECTS=['mat','brillant','metal','verre','tissu'];
 function okParts(P,m){if(!Array.isArray(P))return null;const W=m.w,D=m.d,H=m.h,n=(v,a,b,d)=>iCl(iNum(v,d),a,b);
- const o=P.slice(0,24).map(p=>{p=p&&typeof p==='object'?p:{};const f=FORMES.includes(p.forme)?p.forme:'boite';
+ const o=P.slice(0,40).map(p=>{p=p&&typeof p==='object'?p:{};const f=FORMES.includes(p.forme)?p.forme:'boite';
   return{f,x:n(p.x,-W/2,W/2,0),y:n(p.y,-D/2,D/2,0),z:n(p.z,0,H,0),l:n(p.l,.005,W*1.05+.02,Math.min(.1,W)),p:n(p.p,.005,Math.max(D,W)*1.05+.02,Math.min(.1,D)),h:n(p.h,.005,H*1.05+.02,Math.min(.1,H)),
    c:HX.test(p.couleur||'')?p.couleur.toLowerCase():m.c||'#8a8f96',a:ASPECTS.includes(p.aspect)?p.aspect:'mat'}}).filter(p=>p.l*p.p*p.h>1e-7);
  return o.length>=2?o:null}
+/* image du meuble découpée dans l'image de la vidéo (cadre seul, sans marge), petite et compressée pour le stockage du projet */
+async function texCrop(m,blob){const b=m.cadre;if(!blob||!b||!(b[2]>b[0]+.02&&b[3]>b[1]+.02))return null;let bm=null;try{bm=await createImageBitmap(blob)}catch(e){return null}
+ const x0=b[0]*bm.width,y0=b[1]*bm.height,w=(b[2]-b[0])*bm.width,h=(b[3]-b[1])*bm.height;if(w<24||h<24)return null;const s=Math.min(1,256/Math.max(w,h)),c=document.createElement('canvas');
+ c.width=Math.max(8,Math.round(w*s));c.height=Math.max(8,Math.round(h*s));c.getContext('2d').drawImage(bm,x0,y0,w,h,0,0,c.width,c.height);try{return c.toDataURL('image/jpeg',.72)}catch(e){return null}}
+/* ---------- « Améliorer avec Claude » : meubles scannés (dimensions LiDAR + photos de la vidéo) recréés en formes détaillées ---------- */
+const EPROMPT=(objs,nums)=>`Tu reçois les photos de ${objs.length} meuble${objs.length>1?'s':''} scanné${objs.length>1?'s':''} au LiDAR dans une pièce. Leurs dimensions sont mesurées au centimètre : ne les change pas.
+Pour chaque meuble, les photos ont été découpées dans la vidéo et redressées :
+- « façade » : le meuble vu de face, la photo couvre exactement sa largeur L (de gauche à droite) et sa hauteur H (du sol, en bas de la photo, jusqu'au haut du meuble) ;
+- « dessus » : le meuble vu d'en haut, la photo couvre exactement sa largeur L (de gauche à droite) et sa profondeur P ; le HAUT de la photo est l'AVANT du meuble.
+Le scanner peut se tromper : un « meuble » peut être un morceau de mur, une poutre, un rideau, une personne, ou plusieurs objets collés.
+Pour chaque meuble, dans l'ordre :
+- "planche" = son numéro ;
+- "meuble" = false si ce n'est pas un meuble ou un objet de la pièce (morceau de mur, poutre, personne, reflet), sinon true ;
+- "nom" = son nom en français, court et précis (ex. « Armoire à portes coulissantes », « Lit double », « Portemanteau ») ;
+- "type" = un type parmi : ${Object.keys(typeof PMT!=='undefined'?PMT:{}).join(', ')} ;
+- "pieces" = le meuble recréé fidèlement en formes simples, de 3 à 40 pièces : le bon nombre de portes, tiroirs, étagères, places, coussins et pieds, aux positions et proportions vues sur les photos, poignées, plinthes, montants, plateaux, et la couleur propre à chaque pièce. Comme la façade couvre exactement L × H, une porte qui occupe la moitié gauche de la photo va de x = −L/2 à x = 0. Repère du meuble : x de gauche à droite le long de la largeur (de −L/2 à +L/2), y du dos (−P/2) vers l'avant (+P/2), z = hauteur du bas de la pièce au-dessus du sol. Pour chaque pièce : "forme" parmi "boite", "cylindre" (axe vertical, l = diamètre, h = hauteur), "cylindre_x" et "cylindre_y" (couchés le long de x ou de y : longueur l ou p, diamètre h), "sphere" (l = diamètre, z = bas de la sphère), "cone" (axe vertical, l = diamètre en bas, p = diamètre en haut) ; x, y = centre de la pièce ; l, p, h en mètres ; "couleur" en #rrggbb, vue en pleine lumière ; "aspect" parmi "mat", "brillant", "metal", "verre", "tissu". Tout doit tenir dans L × P × H.
+Meubles (nom provisoire, dimensions mesurées L × P × H, photos jointes dans l'ordre) :
+${objs.map((m,i)=>`${i+1}. « ${m.n} » — ${[m.w,m.d,m.h].map(v=>(+v).toFixed(2)).join(' × ')} m — ${nums[i]}`).join('\n')}
+Réponds uniquement en JSON : {"objets":[{"planche":1,"meuble":true,"nom":"Commode 3 tiroirs","type":"commode","pieces":[{"forme":"boite","x":0,"y":0,"z":0.1,"l":0.8,"p":0.45,"h":0.75,"couleur":"#8a6a4a","aspect":"mat"}]}]}`;
+const b64Blob=s=>{const t=atob(s),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);return new Blob([u],{type:'image/jpeg'})};
+/* envoie les meubles par lots (2 photos au plus chacun), met à jour chaque meuble recréé ; onStep(faits, total) */
+async function scanEnhance(ms,onStep,signal){if(typeof SMP==='undefined'||!SMP){const e=new Error('noai');e.code='noai';throw e}
+ const lim=await SMP.limits().catch(()=>null),max=(lim&&lim.images&&lim.images.maxCount)||0;if(!max){const e=new Error('noimg');e.code='noimg';throw e}
+ const todo=ms.filter(m=>m.ph&&(m.ph.f||m.ph.t)),per=Math.max(1,Math.min(6,Math.floor(max/2)));let done=0,ok=0,junk=0;
+ for(let i=0;i<todo.length;i+=per){const batch=todo.slice(i,i+per),imgs=[],nums=[];
+  for(const m of batch){const d=[];if(m.ph.f){imgs.push(b64Blob(m.ph.f));d.push('façade = photo '+imgs.length)}if(m.ph.t){imgs.push(b64Blob(m.ph.t));d.push('dessus = photo '+imgs.length)}nums.push(d.join(', '))}
+  const j=await SMP.json(EPROMPT(batch,nums),{images:imgs,modelTier:'complex',signal});const arr=Array.isArray(j&&j.objets)?j.objets:[];
+  batch.forEach((m,q)=>{const o=arr.find(x=>Math.round(iNum(x&&x.planche,0))===q+1)||arr[q]||{};
+   if(typeof o.nom==='string'&&o.nom.trim())m.n=o.nom.trim().slice(0,40);if(typeof o.type==='string'&&typeof PMT!=='undefined'&&PMT[o.type])m.t=o.type;
+   if(o.meuble===false){m.n=('À supprimer ? '+m.n).slice(0,40);junk++}
+   const P=okParts(o.pieces,m);if(P){m.parts=P;m.tex=m.ph.f?'data:image/jpeg;base64,'+m.ph.f:null;m.view='parts';ok++}});
+  done+=batch.length;if(onStep)onStep(done,todo.length)}
+ return{n:todo.length,ok,junk}}
 /* un lot de planches par appel, deux appels à la fois */
 async function iMatch(R,used,pre){if(typeof CATA==='undefined'||!CATA||!Array.isArray(CATA.models)||!used||!used.length)return;
  const ms=R.meubles.filter(m=>m.t!=='escalier_colimacon');if(!ms.length)return;
  const prevs=(typeof LIEU!=='undefined'?LIEU.meubles:[]).filter(d=>d.parts&&d.parts.length).slice(-40),B=6,jobs=[];for(let i=0;i<ms.length;i+=B)jobs.push(ms.slice(i,i+B));let done=0;
- const run=async batch=>{const lists=batch.map(matchCands),imgs=[];for(let q=0;q<batch.length;q++){const m=batch[q],b=used[Math.max(0,Math.min(used.length-1,(m.img||1)-1))];imgs.push(await matchSheet(m,b,lists[q]))}
+ const run=async batch=>{const lists=batch.map(matchCands),imgs=[],src=[];for(let q=0;q<batch.length;q++){const m=batch[q],b=used[Math.max(0,Math.min(used.length-1,(m.img||1)-1))];src.push(b);imgs.push(await matchSheet(m,b,lists[q]))}
   const j=await impAsk(MPROMPT(batch,prevs),imgs,pre+' : Claude compare les objets au catalogue ('+Math.min(ms.length,done+batch.length)+'/'+ms.length+')…');done+=batch.length;
   const arr=Array.isArray(j&&j.objets)?j.objets:[];
   batch.forEach((m,q)=>{const o=arr.find(x=>Math.round(iNum(x&&x.planche,0))===q+1)||arr[q]||{},L=lists[q],pick=v=>{v=Math.round(iNum(v,0));return v>=1&&v<=L.length?L[v-1].id:null};
-   const ch=pick(o.choix),alts=[...new Set([ch,...(Array.isArray(o.autres)?o.autres:[]).map(pick)].filter(Boolean))];m.parts=okParts(o.pieces,m);m.matched=1;
+   const ch=pick(o.choix),alts=[...new Set([ch,...(Array.isArray(o.autres)?o.autres:[]).map(pick)].filter(Boolean))];m.parts=okParts(o.pieces,m);m.matched=1;m.face=o.face!==false;
    const dj=typeof o.deja==='string'&&prevs.find(d=>d.k===o.deja);
-   /* modèle gardé si ses proportions supportent la mise aux dimensions, sinon un autre proposé, sinon recréation */
+   /* l'objet recréé d'après la vidéo est affiché par défaut ; les modèles du catalogue restent proposés au choix,
+      et ne servent d'office que si la recréation a échoué (modèle gardé si ses proportions supportent la mise aux dimensions) */
    const fit=id=>typeof modelFits!=='function'||modelFits(id,m.w,m.d,m.h);m.alts=alts.slice(0,4);
-   if(dj){m.reuse=dj.k;m.mod=null}else m.mod=ch?(fit(ch)?ch:(alts.slice(1).find(fit)||null)):null;
-   if(!m.mod&&!m.parts&&!dj&&ch)m.mod=ch})};
+   if(dj){m.reuse=dj.k;m.mod=null}else if(m.parts)m.mod=null;else m.mod=ch?(fit(ch)?ch:(alts.slice(1).find(fit)||null)):null;
+   if(!m.mod&&!m.parts&&!dj&&ch)m.mod=ch});
+  /* texture de la vidéo pour les objets recréés vus de face */
+  await Promise.all(batch.map(async(m,q)=>{m.tex=m.parts&&m.face?await texCrop(m,src[q]):null}))};
  for(let i=0;i<jobs.length;i+=2)await Promise.all(jobs.slice(i,i+2).map(b=>run(b).catch(e=>{if(isStop(e))throw e})));
- R.match={n:ms.length,mod:ms.filter(m=>m.mod).length,re:ms.filter(m=>!m.mod&&m.parts).length,reuse:ms.filter(m=>m.reuse&&!m.mod).length}}
+ R.match={n:ms.length,mod:ms.filter(m=>m.mod).length,re:ms.filter(m=>!m.mod&&m.parts).length,reuse:ms.filter(m=>m.reuse&&!m.mod).length,tex:ms.filter(m=>m.tex&&!m.mod&&!m.reuse).length}}
 genLieu();setTimeout(()=>safe());
 size();build();setTool('');ui();requestAnimationFrame(tick);
 </script>
@@ -2112,11 +2199,38 @@ const PMT={lit:'Lit',lit_superpose:'Lits superposés',canape:'Canapé',fauteuil:
  wc:'WC à poser',wc_suspendu:'WC suspendu',bidet:'Bidet',lavabo:'Lavabo sur colonne',lave_mains:'Lave-mains',vasque_poser:'Vasque posée sur un plan',robinet:'Robinet / mitigeur',robinet_cuisine:'Robinet de cuisine',robinet_bain:'Mitigeur mural bain-douche',colonne_douche:'Colonne de douche',receveur:'Receveur de douche',paroi_douche:'Paroi de douche',douche_italienne:'Douche à l’italienne',baignoire_ilot:'Baignoire îlot',armoire_toilette:'Armoire de toilette',miroir_led:'Miroir lumineux',colonne_sdb:'Colonne de rangement',porte_serviettes:'Porte-serviettes',lave_linge:'Lave-linge',seche_linge:'Sèche-linge',panier_linge:'Panier à linge',poubelle:'Poubelle',brosse_wc:'Brosse WC',tapis_bain:'Tapis de bain',rideau_douche:'Rideau de douche',etagere_douche:'Étagère de douche',meuble_vasque:'Meuble vasque',douche:'Douche',baignoire:'Baignoire',radiateur:'Radiateur',seche_serviettes:'Sèche-serviettes',tapis:'Tapis',rideau:'Rideau',lampe:'Lampadaire',plante:'Plante',miroir:'Miroir',cadre:'Tableau',autre:'Autre meuble'};
 const PM_SOLID=new Set(['escalier_colimacon','escalier_droit','escalier_ouvert','escalier_ferme','escalier_limon_central','escalier_quart','echelle_meunier','bibliotheque_cubes','bibliotheque_echelle','lit','lit_superpose','canape','fauteuil','table','bureau','armoire','commode','chevet','meuble_tv','bibliotheque','etagere','cuisine_bas','frigo','four','wc','lavabo','meuble_vasque','douche','baignoire','wc_suspendu','bidet','vasque_poser','baignoire_ilot','colonne_sdb','lave_linge','seche_linge']);
 /* meuble vu dans la vidéo, reconstruit à ses dimensions */
-function meubleAI(m,x,y){pmAnchor(x,y);if(Array.isArray(m.parts)&&m.parts.length)return pmParts(m,x,y);const f=PMB[m.t]||PMB.autre;f(x,y,m.w,m.d,m.h,mMats(m))}
+/* meuble scanné au LiDAR : son vrai maillage coloré, dans son repère (x largeur, y du dos vers l'avant, z depuis le sol), en mm */
+const PSM={};function scanGeo(q){if(PSM[q.v.length+q.f.slice(0,40)])return PSM[q.v.length+q.f.slice(0,40)];const b=s=>{const t=atob(s),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);return u.buffer};
+ let v,c,f;try{v=new Int16Array(b(q.v));c=new Uint8Array(b(q.c));f=new Uint16Array(b(q.f))}catch(e){return null}if(v.length!==q.nv*3||c.length!==q.nv*3||f.length!==q.nt*3)return null;
+ const P=new Float32Array(q.nv*3),C=new Float32Array(q.nv*3),L=[];for(let i=0;i<256;i++)L.push(Math.pow(i/255,2.2));
+ for(let i=0;i<q.nv;i++){P[i*3]=v[i*3]/1000;P[i*3+1]=v[i*3+2]/1000;P[i*3+2]=-v[i*3+1]/1000;C[i*3]=L[c[i*3]];C[i*3+1]=L[c[i*3+1]];C[i*3+2]=L[c[i*3+2]]}
+ for(let i=0;i<f.length;i++)if(f[i]>=q.nv)return null;
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('color',new THREE.BufferAttribute(C,3));g.setIndex(new THREE.BufferAttribute(f,1));g.computeVertexNormals();
+ return PSM[q.v.length+q.f.slice(0,40)]=g}
+const SCANMAT=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.9,metalness:0});
+function pmScan(m,x,y){const g=scanGeo(m.mesh);if(!g)return false;pmMesh(g,SCANMAT,x,y,0,0,0);return true}
+/* meuble scanné, version légère : un bloc à ses dimensions mesurées, avec la photo de sa façade et de son dessus prises dans la vidéo ;
+   tables, chaises et bureaux gardent leurs pieds, avec la photo du plateau posée dessus */
+const PHT={};function phTex(s){if(PHT[s.length+s.slice(-32)])return PHT[s.length+s.slice(-32)];const im=new Image(),t=new THREE.Texture(im);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;
+ im.onload=()=>{t.needsUpdate=true};im.src='data:image/jpeg;base64,'+s;return PHT[s.length+s.slice(-32)]=t}
+const PHM={};function phMat(s){const k=s.length+s.slice(-32);return PHM[k]||(PHM[k]=new THREE.MeshStandardMaterial({map:phTex(s),roughness:.85,metalness:0}))}
+const PH_LEGS=new Set(['table','table_basse','chaise','bureau']);
+function pmPhoto(m,x,y){const ph=m.ph;
+ if(PH_LEGS.has(m.t)){(PMB[m.t])(x,y,m.w,m.d,m.h,mMats(m));if(ph.t){const g=new THREE.PlaneGeometry(m.w,m.d);g.rotateX(-Math.PI/2);pmMesh(g,phMat(ph.t),x,y,0,0,m.h+.003)}return}
+ const side=mCol(m.c,.85),g=new THREE.BoxGeometry(m.w,m.h,m.d);pmMesh(g,[side,side,ph.t?phMat(ph.t):side,side,ph.f?phMat(ph.f):side,side],x,y,0,0,m.h/2)}
+function meubleAI(m,x,y){pmAnchor(x,y);if(m.view==='brut'&&m.mesh&&pmScan(m,x,y))return;if(m.view==='parts'&&Array.isArray(m.parts)&&m.parts.length)return pmParts(m,x,y);if(m.ph&&(m.ph.f||m.ph.t))return pmPhoto(m,x,y);if(Array.isArray(m.parts)&&m.parts.length)return pmParts(m,x,y);const f=PMB[m.t]||PMB.autre;f(x,y,m.w,m.d,m.h,mMats(m))}
 /* objet recréé à partir de formes simples décrites par Claude (repère : x largeur, y du dos vers l'avant, z depuis le sol) */
 const PAM={};function partMat(c,a){const k=c+a;if(PAM[k])return PAM[k];let m;if(a==='verre'){m=M.glass||mat(null,c,0,.05,0)}else{m=mCol(c,a==='brillant'?.3:a==='metal'?.3:a==='tissu'?.95:.7,a==='metal'?.75:0);if(a==='tissu')soft(m)}return PAM[k]=m}
-function pmParts(m,x,y){const k=pmK(x,y);for(const p of m.parts){const mt=partMat(p.c,p.a);
- if(p.f==='boite')k.b(p.x,p.y,p.z,p.l,p.p,p.h,mt);else if(p.f==='cylindre')k.c(p.x,p.y,p.z,p.l/2,p.h,mt);
+/* image de la vidéo projetée de face sur l'objet recréé : chaque boîte reçoit, sur sa face avant, la zone de l'image qui lui correspond */
+const PTX={},PTXM={};function partTex(m){const u=m.tex;if(typeof u!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u))return null;const key=m.k||u.slice(-48);if(PTX[key])return PTX[key];
+ const im=new Image(),t=new THREE.Texture(im);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;im.onload=()=>{t.needsUpdate=true};im.src=u;return PTX[key]=t}
+function partTexMat(t,p){const k=t.uuid+p.a;if(PTXM[k])return PTXM[k];const m=new THREE.MeshStandardMaterial({map:t,roughness:p.a==='brillant'||p.a==='metal'?.35:p.a==='tissu'?.95:.75,metalness:p.a==='metal'?.5:0});if(p.a==='tissu')soft(m);return PTXM[k]=m}
+function pmFace(o,t,p,m){if(!o||!o.isMesh)return;const g=new THREE.BoxGeometry(p.l,p.h,p.p),uv=g.attributes.uv,W=m.w,H=m.h;
+ const u0=(p.x-p.l/2+W/2)/W,u1=(p.x+p.l/2+W/2)/W,v0=p.z/H,v1=(p.z+p.h)/H;
+ for(let i=16;i<20;i++){uv.setXY(i,uv.getX(i)?u1:u0,uv.getY(i)?v1:v0)}uv.needsUpdate=true;
+ const mt=o.material;o.geometry=g;o.material=[mt,mt,mt,mt,partTexMat(t,p),mt]}
+function pmParts(m,x,y){const k=pmK(x,y),tx=partTex(m);for(const p of m.parts){const mt=partMat(p.c,p.a);
+ if(p.f==='boite'){const o=k.b(p.x,p.y,p.z,p.l,p.p,p.h,mt);if(tx&&p.a!=='verre')pmFace(o,tx,p,m)}else if(p.f==='cylindre')k.c(p.x,p.y,p.z,p.l/2,p.h,mt);
  else if(p.f==='cylindre_x')k.r([p.x-p.l/2,p.z+p.h/2,p.y],[p.x+p.l/2,p.z+p.h/2,p.y],p.h/2,mt);else if(p.f==='cylindre_y')k.r([p.x,p.z+p.h/2,p.y-p.p/2],[p.x,p.z+p.h/2,p.y+p.p/2],p.h/2,mt);
  else if(p.f==='sphere')k.s(p.x,p.y,p.z+p.l/2,p.l/2,mt);else if(p.f==='cone')k.k(p.x,p.y,p.z,p.l/2,Math.max(.001,p.p/2),p.h,mt)}}
 /* modèle du catalogue teint à la couleur filmée : la matière qui couvre le plus de surface prend la couleur */
@@ -2941,9 +3055,9 @@ if (typeof window !== 'undefined') window.LieuxScan = LS;
   stop();impShow('');ui(true);$$('zipBar').value=0;$$('zipT').textContent='Préparation…';
   let plan;try{plan=await runZip(f,'Pièce '+(nb()+1))}catch(err){ui(false);return impShow(err.message,1)}
   ui(false);
-  try{const r=plan.rooms[0];scanImport(plan);showPanel('imp','impBtn',false);
+  try{const r=plan.rooms[0],how=scanImport(plan);if(how!=='plan')showPanel('imp','impBtn',false);
    const w=(plan.source.warnings||[]).filter(x=>!/plafond/.test(x));
-   setTimeout(()=>toast('« '+r.name+' » : '+fr(r.area_m2,1)+' m², plafond '+(r.ceiling_measured?fr(r.ceiling_h,2)+' m':'non filmé (2,50 m par défaut)')+', calculé en '+String(plan.source.runtime_s).replace('.',',')+' s.'+(w.length?' '+w.join(' '):'')),1600)}
+   setTimeout(()=>toast('« '+r.name+' » : '+fr(r.area_m2,1)+' m², plafond '+(r.ceiling_measured?fr(r.ceiling_h,2)+' m':'non filmé (2,50 m par défaut)')+', calculé en '+String(plan.source.runtime_s).replace('.',',')+' s.'+(w.length?' '+w.join(' '):'')+(how==='plan'?' Vérifiez le plan, puis « Créer la pièce ».':'')),1600)}
   catch(err){impShow(String(err&&err.message||err),1)}};
  /* the Lieux iPhone app hands over its LiDAR recordings (one per room, same 3D space): one plan, rooms kept in place */
  window.lieuxImportRecordings=async files=>{
@@ -2957,10 +3071,10 @@ if (typeof window !== 'undefined') window.LieuxScan = LS;
    catch(err){fails.push('Pièce '+(i+1)+' : '+err.message)}}
   ui(false);
   if(!rooms.length)return impShow(fails.join(' '),1);
-  try{scanImport({format:'lieux-scan/1',source:Object.assign({},src,{capture:'lieux-app-lidar',warnings:warn}),rooms,objects:objs,mesh:null});
-   if(fails.length)impShow(fails.join(' '),1);else showPanel('imp','impBtn',false);
+  try{const how=scanImport({format:'lieux-scan/1',source:Object.assign({},src,{capture:'lieux-app-lidar',warnings:warn}),rooms,objects:objs,mesh:null});
+   if(fails.length)impShow(fails.join(' '),1);else if(how!=='plan')showPanel('imp','impBtn',false);
    const tot=rooms.reduce((s,r)=>s+r.area_m2,0);
-   setTimeout(()=>toast(rooms.length+(rooms.length>1?' pièces ajoutées':' pièce ajoutée')+' : '+fr(tot,1)+' m² au total'+(objs.length?', '+objs.length+' meuble'+(objs.length>1?'s':'')+' reconnu'+(objs.length>1?'s':''):'')+'.'+(warn.length?' '+warn.filter(x=>!/plafond/.test(x)).join(' '):'')),1600)}
+   setTimeout(()=>toast((how==='plan'?'Scan reçu : '+rooms.length+(rooms.length>1?' pièces':' pièce'):rooms.length+(rooms.length>1?' pièces ajoutées':' pièce ajoutée'))+' : '+fr(tot,1)+' m² au total'+(objs.length?', '+objs.length+' meuble'+(objs.length>1?'s':'')+' reconnu'+(objs.length>1?'s':''):'')+'.'+(warn.length?' '+warn.filter(x=>!/plafond/.test(x)).join(' '):'')+(how==='plan'?' Vérifiez le plan, puis « Créer ».':'')),1600)}
   catch(err){impShow(String(err&&err.message||err),1)}};
 })();
 </script>
